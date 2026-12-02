@@ -2018,3 +2018,57 @@ body.q-pointer #q-cursor-glow {
     transition: none;
   }
 }
+
+/* ---------- 章节知识点索引（与做题指引星图的浮动小球对应） ---------- */
+#article-container .kp-index {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: -0.45rem 0 1.1rem;
+  padding-left: 18px;
+  font-size: .76rem;
+  line-height: 1.5;
+  letter-spacing: .02em;
+  color: var(--q-muted);
+}
+
+#article-container .kp-index__no {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 27px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: rgba(43, 179, 163, .12);
+  color: var(--q-teal-deep);
+  font-family: var(--q-mono);
+  font-size: .68rem;
+  font-weight: 600;
+}
+
+#article-container .kp-index__name {
+  color: var(--q-text);
+  font-weight: 600;
+}
+
+#article-container .kp-index__lv {
+  padding: 0 8px;
+  border: 1px solid var(--q-line);
+  border-radius: 999px;
+  color: var(--q-muted);
+  font-family: var(--q-mono);
+  font-size: .66rem;
+}
+
+[data-theme="dark"] #article-container .kp-index__no {
+  background: rgba(78, 216, 199, .14);
+}
+
+@media (max-width: 768px) {
+  #article-container .kp-index {
+    padding-left: 0;
+    margin-top: -0.2rem;
+  }
+}
