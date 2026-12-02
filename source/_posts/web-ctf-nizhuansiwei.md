@@ -20,6 +20,15 @@ difficulty: 入门
 topic: 反序列化
 series: 反序列化
 series_order: 2
+guide:
+  - id: data-wrapper
+    heading: "第一步：text 怎么过"
+  - id: php-filter
+    heading: "第二步：file 怎么读源码"
+  - id: deserialization
+    heading: "第四步：反序列化，触发 __toString"
+  - id: tostring
+    heading: "第四步：反序列化，触发 __toString"
 permalink: 2026/11/19/web-ctf-nizhuansiwei/
 ---
 

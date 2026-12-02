@@ -18,6 +18,13 @@ difficulty: 入门
 topic: Misc
 series: Misc 入门
 series_order: 4
+guide:
+  - id: wireshark
+    heading: "第一步：打开 pcap，先认协议"
+  - id: voip-sip
+    heading: "第三步：看 SIP 信令，理解通话过程"
+  - id: rtp
+    heading: "第四步：RTP Player 播放音频"
 permalink: 2026/10/30/misc-voip-rtp/
 ---
 

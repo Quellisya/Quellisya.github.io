@@ -17,6 +17,15 @@ difficulty: 入门
 topic: 文件包含
 series: 文件包含
 series_order: 1
+guide:
+  - id: file-inclusion
+    heading: "第三步：用 Burp 看穿 302"
+  - id: source-disclosure
+    heading: "第四步：访问 secr3t.php，读源码"
+  - id: php-filter
+    heading: "第六步：php://filter 是什么"
+  - id: pseudo-protocol
+    heading: "第六步：php://filter 是什么"
 permalink: 2026/10/30/web-ctf-file-inclusion-secret-file/
 ---
 

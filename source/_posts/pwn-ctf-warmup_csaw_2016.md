@@ -19,6 +19,17 @@ difficulty: 入门
 topic: Pwn 入门
 series: Pwn 入门
 series_order: 2
+guide:
+  - id: recon
+    heading: "先从 file 开始"
+  - id: gdb
+    heading: "没有符号表，怎么在 gdb 里看 main"
+  - id: stack-offset
+    heading: "计算偏移：72 是怎么来的"
+  - id: ret2text
+    heading: "寻找利用函数"
+  - id: stack-align
+    heading: "先讲清楚栈对齐的原理"
 permalink: 2026/11/05/pwn-ctf-warmup-csaw-2016/
 ---
 

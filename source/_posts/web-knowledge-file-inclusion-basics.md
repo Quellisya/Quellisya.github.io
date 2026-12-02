@@ -17,6 +17,13 @@ difficulty: 入门
 topic: 文件包含
 series: 文件包含
 series_order: 0
+guide:
+  - id: file-inclusion
+    heading: "文件包含漏洞是什么"
+  - id: php-filter
+    heading: "读源码，而不是执行"
+  - id: pseudo-protocol
+    heading: "常见伪协议速查"
 permalink: 2026/10/30/web-knowledge-file-inclusion-basics/
 ---
 

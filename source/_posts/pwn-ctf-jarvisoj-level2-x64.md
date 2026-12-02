@@ -22,6 +22,17 @@ difficulty: 入门
 topic: Pwn 入门
 series: Pwn 入门
 series_order: 7
+guide:
+  - id: recon
+    heading: "先把程序看明白"
+  - id: stack-offset
+    heading: "溢出点在哪"
+  - id: ret2plt
+    heading: "现在开始想：怎么拿 shell"
+  - id: pop-rdi
+    heading: "找 gadget 和 /bin/sh"
+  - id: stack-align
+    heading: "栈对齐：那个多出来的 ret"
 permalink: 2026/11/18/pwn-ctf-jarvisoj-level2-x64/
 ---
 

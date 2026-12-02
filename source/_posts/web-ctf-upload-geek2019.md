@@ -17,6 +17,16 @@ difficulty: 入门
 topic: 文件上传
 series: 文件上传
 series_order: 2
+guide:
+  - id: suffix-bypass
+    heading: "第一层：后缀黑名单"
+  - id: file-header-forge
+    heading: "第二层：给文件加一个图片头"
+  - id: php-short-tag
+    heading: "绕过：改用 <script language=\"php\">"
+    anchor: "绕过：改用"
+  - id: upload-basics
+    heading: "定位文件，确认它是真解析"
 permalink: 2026/10/24/web-ctf-upload-geek2019/
 ---
 

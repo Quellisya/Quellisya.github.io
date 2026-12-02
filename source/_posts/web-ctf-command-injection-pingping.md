@@ -17,6 +17,15 @@ difficulty: 入门
 topic: 命令注入
 series: 命令注入
 series_order: 1
+guide:
+  - id: command-injection
+    heading: "确认命令注入"
+  - id: space-bypass
+    heading: "逐个试绕过"
+  - id: keyword-bypass
+    heading: "逐个试绕过"
+  - id: base64-command
+    heading: "最终 payload：base64 整条命令"
 permalink: 2026/10/25/web-ctf-command-injection-pingping/
 ---
 

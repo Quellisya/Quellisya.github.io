@@ -22,6 +22,13 @@ difficulty: 入门
 topic: Node.js 安全
 series: Node.js 安全
 series_order: 1
+guide:
+  - id: source-disclosure
+    heading: "先看题目：它把源码直接送给你了"
+  - id: node-buffer
+    heading: "关键漏洞：Buffer 泄露未初始化内存"
+  - id: vm2-sandbox
+    heading: "逐行读源码"
 permalink: 2026/11/23/web-ctf-hitcon2016-leaking/
 ---
 

@@ -15,6 +15,11 @@ difficulty: 入门
 topic: SQL 注入
 series: SQL 注入
 series_order: 1
+guide:
+  - id: sql-basics
+    heading: "第一步：确认注入点"
+  - id: auth-bypass
+    heading: "第二步：构造万能密码"
 permalink: 2026/10/22/web-ctf-sql-easysql-geek/
 ---
 

@@ -21,6 +21,17 @@ difficulty: 入门
 topic: Pwn 入门
 series: Pwn 入门
 series_order: 4
+guide:
+  - id: recon
+    heading: "checksec 查看保护"
+  - id: stack-offset
+    heading: "丢进 IDA 看 main"
+  - id: ret2text
+    heading: "把整条利用链拼起来"
+  - id: cdecl
+    heading: "看 get_flag：参数、栈和返回值"
+  - id: exit-finish
+    heading: "为什么还需要一个 exit"
 permalink: 2026/11/10/pwn-ctf-get-started-3dsctf-2016/
 ---
 

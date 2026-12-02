@@ -17,6 +17,19 @@ difficulty: 入门
 topic: 逆向入门
 series: Reverse 入门
 series_order: 2
+guide:
+  - id: ida
+    heading: "第二步：IDA 打开，main 只是个「壳」"
+  - id: decompile
+    heading: "第三步：F5 反编译 main_0"
+  - id: string-compare
+    heading: "第四步：逐行读懂 main_0"
+  - id: datatype
+    heading: "第五步：修复数据类型，让 Str2 以字符串显示"
+  - id: char-replace
+    heading: "第六步：手算出 flag"
+  - id: local-verify
+    heading: "第七步：验证——运行或模拟"
 permalink: 2026/11/01/reverse-reverse1-ida/
 ---
 

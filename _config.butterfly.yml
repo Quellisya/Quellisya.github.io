@@ -82,14 +82,14 @@ post_copyright:
   license: CC BY-NC-SA 4.0
   license_url: https://creativecommons.org/licenses/by-nc-sa/4.0/
 
-# 相关文章
+# 相关文章（关闭：文章底部改由折叠的系列导航收尾）
 related_post:
-  enable: true
+  enable: false
   limit: 3
   date_type: created
 
-# 上一篇 / 下一篇
-post_pagination: 1
+# 上一篇 / 下一篇（关闭）
+post_pagination: false
 
 # 侧边栏
 aside:
@@ -250,5 +250,7 @@ fireworks:
 inject:
   head:
     - <link rel="stylesheet" href="/css/butterfly-custom.css">
+    - <link rel="stylesheet" href="/css/post-guide.css">
   bottom:
     - <script defer src="/js/butterfly-custom.js"></script>
+    - <script defer src="/js/post-guide.js"></script>

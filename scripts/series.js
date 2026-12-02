@@ -3,8 +3,8 @@
 /**
  * 系列导航。
  *
- * 同一 series 的文章会自动生成一个导航块，插在正文最前面：
- *   - 显示「第 N / M 篇」
+ * 同一 series 的文章会自动生成一个导航块，插在正文末尾并默认折叠：
+ *   - 摘要行显示「第 N / M 篇」，点开才展开目录
  *   - 列出本系列全部文章（当前篇高亮）
  *   - 给出上一篇 / 下一篇链接
  *
@@ -56,15 +56,22 @@ hexo.extend.filter.register('after_render:html', function(html, locals) {
   ].join('');
 
   const nav = `
-<nav class="series-nav">
-  <div class="series-nav__head">
-    <i class="fas fa-layer-group"></i>
+<details class="series-nav" data-series-nav>
+  <summary class="series-nav__head">
+    <i class="fas fa-layer-group" aria-hidden="true"></i>
     <span class="series-nav__name">系列：${esc(page.series)}</span>
     <span class="series-nav__count">第 ${index + 1} / ${members.length} 篇</span>
+    <i class="fas fa-chevron-down series-nav__chevron" aria-hidden="true"></i>
+  </summary>
+  <div class="series-nav__body">
+    <ol class="series-nav__list">${items}</ol>
+    ${arrows ? `<div class="series-nav__links">${arrows}</div>` : ''}
   </div>
-  <ol class="series-nav__list">${items}</ol>
-  ${arrows ? `<div class="series-nav__links">${arrows}</div>` : ''}
-</nav>`;
+</details>`;
 
-  return html.replace(/(<article[^>]*id="article-container"[^>]*>)/, '$1' + nav);
+  // 放到正文末尾（折叠展示），不再占据文章开头
+  return html.replace(
+    /(<article[^>]*id="article-container"[^>]*>[\s\S]*?)(<\/article>)/,
+    '$1' + nav + '$2'
+  );
 }, 10);

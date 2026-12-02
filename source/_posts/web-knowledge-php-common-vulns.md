@@ -20,6 +20,13 @@ difficulty: 入门
 topic: PHP 安全
 series: PHP 安全
 series_order: 1
+guide:
+  - id: php-array-error
+    heading: "一、数组报错绕过：EasyPHP"
+  - id: cookie-trust
+    heading: "二、Cookie 信任：Kookie"
+  - id: php-filter
+    heading: "三、php://filter 读源码：Had a bad day"
 permalink: 2026/11/14/web-knowledge-php-common-vulns/
 ---
 

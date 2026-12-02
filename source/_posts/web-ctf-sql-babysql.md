@@ -17,6 +17,15 @@ difficulty: 入门
 topic: SQL 注入
 series: SQL 注入
 series_order: 4
+guide:
+  - id: auth-bypass
+    heading: "第三步：先用万能密码进去"
+  - id: double-write
+    heading: "第六步：双写绕过的原理"
+  - id: union-injection
+    heading: "第七步：确定列数（这里有个坑）"
+  - id: info-schema
+    heading: "第八步：爆表名"
 permalink: 2026/10/30/web-ctf-sql-babysql/
 ---
 

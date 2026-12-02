@@ -19,6 +19,13 @@ difficulty: 入门
 topic: SSTI
 series: SSTI
 series_order: 1
+guide:
+  - id: ssti
+    heading: "第二步：什么是 SSTI"
+  - id: handler-settings
+    heading: "第四步：{{handler.settings}} 泄露 cookie_secret"
+  - id: signature
+    heading: "第五步：按公式算 filehash"
 permalink: 2026/11/01/web-ctf-easy-tornado/
 ---
 
@@ -184,7 +191,7 @@ ORZ
 {% endraw %}
 {% endnote %}
 
-## 第四步：`{{handler.settings}}` 泄露 `cookie_secret`
+## 第四步：<code>&#123;&#123;handler.settings&#125;&#125;</code> 泄露 <code>cookie_secret</code>
 
 Tornado 在渲染模板时，会把当前请求的 `handler` 对象放进模板上下文。`handler` 是处理请求的 `RequestHandler` 实例，它有一个 `settings` 属性，里面是应用配置——包括 `cookie_secret`。
 

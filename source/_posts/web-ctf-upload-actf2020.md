@@ -16,6 +16,11 @@ difficulty: 入门
 topic: 文件上传
 series: 文件上传
 series_order: 1
+guide:
+  - id: suffix-bypass
+    heading: "摸清后端的黑名单"
+  - id: upload-basics
+    heading: "关键一步：哪个后缀会被 PHP 解析"
 permalink: 2026/10/24/web-ctf-upload-actf2020/
 ---
 

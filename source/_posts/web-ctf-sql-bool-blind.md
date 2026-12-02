@@ -19,6 +19,13 @@ difficulty: 入门
 topic: SQL 注入
 series: SQL 注入
 series_order: 6
+guide:
+  - id: space-bypass
+    heading: "第二步：用 Intruder 摸清黑名单"
+  - id: boolean-blind
+    heading: "第三步：拼出第一个布尔条件"
+  - id: binary-search
+    heading: "第四步：从逐位猜到二分查找"
 permalink: 2026/11/12/web-ctf-sql-bool-blind/
 ---
 

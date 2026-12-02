@@ -17,6 +17,13 @@ difficulty: 入门
 topic: Misc
 series: Misc 入门
 series_order: 2
+guide:
+  - id: base64
+    heading: "第二步：用记事本打开，看到 Data URI"
+  - id: data-uri
+    heading: "第二步：用记事本打开，看到 Data URI"
+  - id: file-header
+    heading: "第六步：文件头速查——为什么一眼看出是 PNG"
 permalink: 2026/10/30/misc-base64-nways/
 ---
 

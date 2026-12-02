@@ -17,6 +17,11 @@ difficulty: 入门
 topic: SQL 注入
 series: SQL 注入
 series_order: 3
+guide:
+  - id: stacked-injection
+    heading: "实测堆叠：1;show tables;"
+  - id: keyword-bypass
+    heading: "黑名单里有什么？用 Intruder 一次问清楚"
 permalink: 2026/10/22/web-ctf-sql-easysql-suctf/
 ---
 

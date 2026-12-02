@@ -17,6 +17,13 @@ difficulty: 入门
 topic: Misc
 series: Misc 入门
 series_order: 1
+guide:
+  - id: image-stego
+    heading: "第一步：观察图片"
+  - id: stegsolve
+    heading: "第二步：StegSolve 是什么"
+  - id: lsb
+    heading: "第三步：用 Data Extract 提取 LSB"
 permalink: 2026/10/30/misc-lsb-mirror-world/
 ---
 

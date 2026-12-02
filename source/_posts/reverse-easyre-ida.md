@@ -16,6 +16,15 @@ difficulty: 入门
 topic: 逆向入门
 series: Reverse 入门
 series_order: 1
+guide:
+  - id: ida
+    heading: "第二步：IDA 打开文件"
+  - id: strings
+    heading: "第三步：最快路径——Strings 窗口"
+  - id: decompile
+    heading: "第四步：F5 反编译 main"
+  - id: int-compare
+    heading: "第六步：验证——输入两个相等的数"
 permalink: 2026/10/30/reverse-easyre-ida/
 ---
 

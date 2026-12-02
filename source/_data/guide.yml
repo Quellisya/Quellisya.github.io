@@ -1,0 +1,456 @@
+# 做题指引：知识点「难度 / 重要度」的统一定义
+#
+# scripts/guide.js 会收集同一 series 下所有文章的 guide 列表，拼成一张系列星图：
+#   - 全部知识点都是纯色圆点，按 level 分成 5 层，越往上越难
+#   - 本文覆盖的知识点会发光、闪烁，点击跳到本文对应章节
+#   - 其他知识点是暗色圆点，点击跳到覆盖它的那篇文章
+#
+# level  : 1~5，1 最基础、5 最难。决定圆点所在的行和配色深浅。
+# weight : 1~5，1 最次要、5 最重要。决定圆点的直径。
+#
+# 新增文章时：
+#   1. 在这里补一条知识点（如果已有就复用）
+#   2. 在文章 front-matter 写：
+#        guide:
+#          - id: recon
+#            heading: 先把程序看明白
+#   3. 构建后星图自动更新；本文的点会自动点亮。
+
+Pwn:
+  label: Pwn 学习路径
+  points:
+    recon:
+      name: 程序信息收集
+      level: 1
+      weight: 2
+    gdb:
+      name: gdb 调试
+      level: 2
+      weight: 2
+    stack-offset:
+      name: 栈溢出偏移
+      level: 2
+      weight: 3
+    ret2text:
+      name: ret2text 后门
+      level: 2
+      weight: 3
+    float-overwrite:
+      name: 浮点数覆盖
+      level: 3
+      weight: 2
+    stack-align:
+      name: 栈对齐
+      level: 3
+      weight: 3
+    cdecl:
+      name: 32 位栈传参
+      level: 3
+      weight: 3
+    ret2plt:
+      name: ret2plt
+      level: 3
+      weight: 3
+    pop-rdi:
+      name: pop rdi 传参
+      level: 3
+      weight: 3
+    syscall:
+      name: 32 位系统调用
+      level: 3
+      weight: 3
+    thread-stack:
+      name: 线程栈
+      level: 3
+      weight: 2
+    libc-search:
+      name: LibcSearcher
+      short: Libc 搜索
+      level: 3
+      weight: 2
+    reuse-rdx:
+      name: 复用寄存器传参
+      short: rdx 复用
+      level: 4
+      weight: 4
+    ret2libc:
+      name: ret2libc
+      level: 4
+      weight: 5
+    shellcode:
+      name: shellcode
+      level: 4
+      weight: 3
+    ret2shellcode:
+      name: ret2shellcode
+      short: ret2 shellcode
+      level: 4
+      weight: 4
+    mmap-rwx:
+      name: mmap RWX 页
+      level: 4
+      weight: 4
+    pie-nx:
+      name: PIE 与 NX
+      level: 4
+      weight: 3
+    io-sync:
+      name: 输入时序同步
+      level: 3
+      weight: 2
+    format-string:
+      name: 格式化字符串
+      level: 4
+      weight: 4
+    got-hijack:
+      name: GOT 劫持
+      level: 4
+      weight: 4
+    libc-leak:
+      name: libc 泄露
+      level: 4
+      weight: 4
+    ret2syscall:
+      name: ret2syscall
+      level: 4
+      weight: 4
+    loop-var:
+      name: 循环变量覆盖
+      level: 4
+      weight: 3
+    orw:
+      name: ORW 读 flag
+      level: 4
+      weight: 2
+    eax-control:
+      name: 操控 eax
+      level: 5
+      weight: 5
+    stack-pivot:
+      name: 栈迁移拼接
+      level: 5
+      weight: 5
+    exit-finish:
+      name: exit 收尾
+      level: 3
+      weight: 2
+
+Misc:
+  label: Misc 学习路径
+  points:
+    file-header:
+      name: 文件头识别
+      level: 1
+      weight: 2
+    base64:
+      name: Base64 编码
+      level: 1
+      weight: 2
+    image-stego:
+      name: 图片隐写
+      level: 1
+      weight: 2
+    stegsolve:
+      name: StegSolve
+      level: 1
+      weight: 2
+    wireshark:
+      name: Wireshark 基础
+      level: 1
+      weight: 2
+    data-uri:
+      name: Data URI 解码
+      level: 2
+      weight: 2
+    lsb:
+      name: LSB 隐写
+      level: 2
+      weight: 3
+    display-filter:
+      name: 显示过滤器
+      level: 2
+      weight: 3
+    tcp-stream:
+      name: TCP 流跟踪
+      level: 2
+      weight: 3
+    http-stream:
+      name: HTTP 流跟踪
+      level: 2
+      weight: 3
+    http-form:
+      name: HTTP 表单字段
+      level: 2
+      weight: 2
+    http-object:
+      name: HTTP 对象导出
+      level: 3
+      weight: 2
+    voip-sip:
+      name: SIP 信令
+      level: 3
+      weight: 2
+    rtp:
+      name: RTP 音频还原
+      level: 3
+      weight: 3
+
+Reverse:
+  label: Reverse 学习路径
+  points:
+    ida:
+      name: IDA 基础
+      level: 1
+      weight: 3
+    strings:
+      name: Strings 窗口
+      level: 1
+      weight: 2
+    int-compare:
+      name: 整数比较
+      level: 1
+      weight: 2
+    decompile:
+      name: F5 反编译
+      level: 2
+      weight: 3
+    string-compare:
+      name: 字符串比较
+      level: 2
+      weight: 3
+    local-verify:
+      name: 本地验证
+      level: 2
+      weight: 2
+    char-replace:
+      name: 字符替换
+      level: 3
+      weight: 3
+    datatype:
+      name: 数据类型修复
+      level: 3
+      weight: 2
+
+Web:
+  label: Web 学习路径
+  points:
+    source-disclosure:
+      name: 源码泄露
+      level: 1
+      weight: 2
+    dirsearch:
+      name: 目录扫描
+      level: 1
+      weight: 2
+    bak-file:
+      name: 备份文件
+      level: 1
+      weight: 2
+    http-headers:
+      name: HTTP 请求头
+      level: 1
+      weight: 2
+    tech-fingerprint:
+      name: 技术栈识别
+      level: 2
+      weight: 2
+    referer:
+      name: Referer 校验
+      level: 1
+      weight: 2
+    user-agent:
+      name: UA 校验
+      level: 1
+      weight: 2
+    auth-bypass:
+      name: 万能密码
+      level: 1
+      weight: 2
+    php-weak-compare:
+      name: PHP 弱比较
+      level: 2
+      weight: 3
+    xff:
+      name: X-Forwarded-For
+      short: XFF
+      level: 2
+      weight: 2
+    sql-basics:
+      name: SQL 注入基础
+      level: 2
+      weight: 3
+    upload-basics:
+      name: 文件上传基础
+      level: 2
+      weight: 3
+    zip-symlink:
+      name: ZIP 符号链接
+      short: ZIP 软链
+      level: 4
+      weight: 5
+    zip-external-attr:
+      name: ZIP 外部属性
+      short: external_attr
+      level: 4
+      weight: 3
+    suffix-bypass:
+      name: 后缀绕过
+      level: 2
+      weight: 3
+    mime-bypass:
+      name: MIME 伪造
+      level: 2
+      weight: 2
+    file-header-forge:
+      name: 文件头伪造
+      level: 2
+      weight: 2
+    file-inclusion:
+      name: 文件包含
+      level: 2
+      weight: 3
+    command-injection:
+      name: 命令注入
+      level: 2
+      weight: 3
+    space-bypass:
+      name: 空格绕过
+      level: 2
+      weight: 3
+    union-injection:
+      name: UNION 注入
+      level: 3
+      weight: 3
+    info-schema:
+      name: information_schema
+      short: info schema
+      level: 3
+      weight: 2
+    double-write:
+      name: 双写绕过
+      level: 3
+      weight: 3
+    keyword-bypass:
+      name: 关键字绕过
+      level: 3
+      weight: 3
+    binary-search:
+      name: 二分查找
+      level: 3
+      weight: 2
+    php-filter:
+      name: php://filter
+      short: filter 伪协议
+      level: 3
+      weight: 3
+    pseudo-protocol:
+      name: 伪协议
+      level: 3
+      weight: 3
+    data-wrapper:
+      name: data:// 绕过
+      level: 3
+      weight: 3
+    php-short-tag:
+      name: PHP 短标签
+      level: 3
+      weight: 2
+    htaccess:
+      name: .htaccess 接管
+      level: 3
+      weight: 3
+    content-bypass:
+      name: 内容黑名单绕过
+      level: 3
+      weight: 2
+    array-bypass:
+      name: 数组绕过
+      level: 3
+      weight: 2
+    php-array-error:
+      name: 数组报错绕过
+      level: 3
+      weight: 2
+    cookie-trust:
+      name: Cookie 信任
+      level: 3
+      weight: 2
+    regex-bypass:
+      name: 正则绕过
+      level: 3
+      weight: 3
+    reverse-proxy:
+      name: 反向代理
+      level: 3
+      weight: 2
+    ssti:
+      name: SSTI 模板注入
+      level: 3
+      weight: 4
+    signature:
+      name: 签名计算
+      level: 3
+      weight: 2
+    base64-command:
+      name: 命令编码
+      level: 3
+      weight: 2
+    error-injection:
+      name: 报错注入
+      level: 4
+      weight: 4
+    boolean-blind:
+      name: 布尔盲注
+      level: 4
+      weight: 4
+    stacked-injection:
+      name: 堆叠注入
+      level: 4
+      weight: 3
+    deserialization:
+      name: PHP 反序列化
+      level: 4
+      weight: 4
+    tostring:
+      name: __toString 触发
+      level: 4
+      weight: 3
+    handler-settings:
+      name: handler.settings
+      short: settings 泄露
+      level: 4
+      weight: 3
+    string-increment:
+      name: 字符串自增
+      level: 4
+      weight: 2
+    sha1-collision:
+      name: SHA-1 碰撞
+      level: 4
+      weight: 2
+    arbitrary-read:
+      name: 任意文件读取
+      level: 4
+      weight: 3
+    procfs:
+      name: /proc 信息读取
+      short: /proc 读取
+      level: 3
+      weight: 3
+    uwsgi-env:
+      name: uWSGI 环境变量
+      short: uWSGI 环境
+      level: 4
+      weight: 3
+    vm2-sandbox:
+      name: vm2 沙箱
+      level: 4
+      weight: 3
+    length-escape:
+      name: 长度逃逸
+      level: 5
+      weight: 4
+    node-buffer:
+      name: 未初始化 Buffer
+      level: 5
+      weight: 4

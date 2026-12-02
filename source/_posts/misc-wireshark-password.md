@@ -19,6 +19,13 @@ difficulty: 入门
 topic: Misc
 series: Misc 入门
 series_order: 6
+guide:
+  - id: display-filter
+    heading: "第二步：用过滤器把 password 筛出来"
+  - id: http-form
+    heading: "第三步：展开包详情，读表单字段"
+  - id: http-stream
+    heading: "第四步：换一种看法——Follow HTTP Stream"
 permalink: 2026/11/01/misc-wireshark-password/
 ---
 

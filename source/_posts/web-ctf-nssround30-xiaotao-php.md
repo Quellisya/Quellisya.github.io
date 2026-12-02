@@ -24,6 +24,15 @@ difficulty: 入门
 topic: PHP 安全
 series: PHP 安全
 series_order: 2
+guide:
+  - id: string-increment
+    heading: "第一关：让一个字符变成两个字符"
+  - id: regex-bypass
+    heading: "第二关：一个坏掉的正则"
+  - id: sha1-collision
+    heading: "第三关：真实的 SHA-1 碰撞"
+  - id: arbitrary-read
+    heading: "找 flag 路径并读取"
 permalink: 2026/11/23/web-ctf-nssround30-xiaotao-php/
 ---
 

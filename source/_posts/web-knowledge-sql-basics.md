@@ -16,6 +16,11 @@ difficulty: 入门
 topic: SQL 注入
 series: SQL 注入
 series_order: 0
+guide:
+  - id: sql-basics
+    heading: "SQL 注入是怎么产生的"
+  - id: info-schema
+    heading: "完整流程速查表"
 permalink: 2026/10/22/web-knowledge-sql-basics/
 ---
 

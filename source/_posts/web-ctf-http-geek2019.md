@@ -19,6 +19,17 @@ difficulty: 入门
 topic: HTTP 基础
 series: HTTP 基础
 series_order: 1
+guide:
+  - id: http-headers
+    heading: "第一道门：Referer"
+  - id: referer
+    heading: "第一道门：Referer"
+  - id: user-agent
+    heading: "第二道门：User-Agent"
+  - id: xff
+    heading: "第三道门：X-Forwarded-For"
+  - id: reverse-proxy
+    heading: "诡异的地方：反向代理把 XFF 改掉了"
 permalink: 2026/11/14/web-ctf-http-geek2019/
 ---
 

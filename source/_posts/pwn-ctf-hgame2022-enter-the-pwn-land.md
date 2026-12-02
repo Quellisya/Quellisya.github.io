@@ -24,6 +24,19 @@ difficulty: 入门
 topic: Pwn 入门
 series: Pwn 入门
 series_order: 8
+guide:
+  - id: recon
+    heading: "先把程序看明白"
+  - id: stack-offset
+    heading: "栈长什么样，偏移怎么数"
+  - id: thread-stack
+    heading: "栈长什么样，偏移怎么数"
+  - id: loop-var
+    heading: "第一个大坑：循环变量 i 被我们覆盖了"
+  - id: libc-leak
+    heading: "泄露谁？怎么泄露？"
+  - id: libc-search
+    heading: "跑起来：选对 libc"
 permalink: 2026/11/23/pwn-ctf-hgame2022-enter-the-pwn-land/
 ---
 

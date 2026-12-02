@@ -19,6 +19,15 @@ difficulty: 入门
 topic: Misc
 series: Misc 入门
 series_order: 5
+guide:
+  - id: wireshark
+    heading: "第一步：打开 pcap，先看全貌"
+  - id: display-filter
+    heading: "第二步：显示过滤器怎么写"
+  - id: http-stream
+    heading: "第四步：Follow HTTP Stream，读出 flag"
+  - id: http-object
+    heading: "第五步：换个姿势——导出对象"
 permalink: 2026/11/01/misc-traffic-sniffed/
 ---
 

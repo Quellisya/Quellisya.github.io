@@ -19,6 +19,15 @@ difficulty: 入门
 topic: 文件上传
 series: 文件上传
 series_order: 0
+guide:
+  - id: upload-basics
+    heading: "文件上传漏洞是怎么产生的"
+  - id: suffix-bypass
+    heading: "常见可执行后缀"
+  - id: php-short-tag
+    heading: "PHP 的几种“开标签”"
+  - id: mime-bypass
+    heading: "服务端可能在哪些地方拦"
 permalink: 2026/10/24/web-knowledge-upload-basics/
 ---
 

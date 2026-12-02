@@ -18,6 +18,15 @@ difficulty: 入门
 topic: 源码泄露
 series: 源码泄露
 series_order: 1
+guide:
+  - id: dirsearch
+    heading: "第二步：用 dirsearch 扫目录"
+  - id: bak-file
+    heading: "第三步：下载并阅读 index.php.bak"
+  - id: source-disclosure
+    heading: "第三步：下载并阅读 index.php.bak"
+  - id: php-weak-compare
+    heading: "第四步：PHP 弱比较是怎么回事"
 permalink: 2026/11/01/web-ctf-backupfile/
 ---
 

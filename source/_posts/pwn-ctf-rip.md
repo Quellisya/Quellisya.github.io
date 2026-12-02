@@ -19,6 +19,17 @@ difficulty: 入门
 topic: Pwn 入门
 series: Pwn 入门
 series_order: 1
+guide:
+  - id: recon
+    heading: "认识目标文件"
+  - id: gdb
+    heading: "GDB 入门：把汇编调出来"
+  - id: ret2text
+    heading: "找后门函数"
+  - id: stack-offset
+    heading: "算偏移：23 字节从哪来"
+  - id: stack-align
+    heading: "为什么跳 fun + 1"
 permalink: 2026/11/02/pwn-ctf-rip/
 ---
 

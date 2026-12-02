@@ -16,6 +16,13 @@ difficulty: 入门
 topic: SQL 注入
 series: SQL 注入
 series_order: 2
+guide:
+  - id: auth-bypass
+    heading: "同样的入口，先登录进去"
+  - id: union-injection
+    heading: "第二步：数清楚原来查了几列"
+  - id: info-schema
+    heading: "第三步：爆出数据库名"
 permalink: 2026/10/22/web-ctf-sql-lovesql/
 ---
 

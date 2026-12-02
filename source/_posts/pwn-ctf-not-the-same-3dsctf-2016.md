@@ -24,6 +24,17 @@ difficulty: 入门
 topic: Pwn 入门
 series: Pwn 入门
 series_order: 5
+guide:
+  - id: recon
+    heading: "第一步：file 与 checksec"
+  - id: stack-offset
+    heading: "第二步：IDA 看 main，算偏移"
+  - id: ret2text
+    heading: "第三步：get_secret 只读不打印"
+  - id: cdecl
+    heading: "第五步：画栈图，写 payload"
+  - id: gdb
+    heading: "第六步：gdb 验证栈布局"
 permalink: 2026/11/14/pwn-ctf-not-the-same-3dsctf-2016/
 ---
 

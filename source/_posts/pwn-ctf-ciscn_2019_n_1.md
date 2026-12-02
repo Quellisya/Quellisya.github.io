@@ -21,6 +21,15 @@ difficulty: 入门
 topic: Pwn 入门
 series: Pwn 入门
 series_order: 3
+guide:
+  - id: recon
+    heading: "先从 file 和 checksec 开始"
+  - id: stack-offset
+    heading: "算偏移：44 是怎么来的"
+  - id: float-overwrite
+    heading: "11.28125 在内存里长什么样"
+  - id: gdb
+    heading: "你怎么知道 payload 真的按想法走了"
 permalink: 2026/11/06/pwn-ctf-ciscn-2019-n-1/
 ---
 

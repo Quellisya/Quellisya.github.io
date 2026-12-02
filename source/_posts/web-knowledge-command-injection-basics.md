@@ -18,6 +18,15 @@ difficulty: 入门
 topic: 命令注入
 series: 命令注入
 series_order: 0
+guide:
+  - id: command-injection
+    heading: "命令注入是怎么产生的"
+  - id: space-bypass
+    heading: "空格被过滤了怎么办：$IFS"
+  - id: keyword-bypass
+    heading: "关键字被过滤了怎么办：换个表达方式"
+  - id: base64-command
+    heading: "关键字被过滤了怎么办：换个表达方式"
 permalink: 2026/10/25/web-knowledge-command-injection-basics/
 ---
 

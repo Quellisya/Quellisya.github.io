@@ -18,6 +18,13 @@ difficulty: 入门
 topic: SQL 注入
 series: SQL 注入
 series_order: 5
+guide:
+  - id: keyword-bypass
+    heading: "第三步：用 Intruder 摸清黑名单"
+  - id: error-injection
+    heading: "第四步：报错注入是怎么工作的"
+  - id: info-schema
+    heading: "第六步：爆表"
 permalink: 2026/11/07/web-ctf-sql-hardsql/
 ---
 

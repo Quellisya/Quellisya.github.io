@@ -17,6 +17,13 @@ difficulty: 入门
 topic: Misc
 series: Misc 入门
 series_order: 3
+guide:
+  - id: wireshark
+    heading: "第一步：打开 pcap，先看全貌"
+  - id: display-filter
+    heading: "第三步：过滤出这条流"
+  - id: tcp-stream
+    heading: "第四步：右键 Follow → TCP Stream"
 permalink: 2026/10/30/misc-traffic-easycap/
 ---
 

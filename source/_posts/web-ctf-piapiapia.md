@@ -19,6 +19,15 @@ difficulty: 入门
 topic: 反序列化
 series: 反序列化
 series_order: 1
+guide:
+  - id: source-disclosure
+    heading: "第二步：dirsearch 扫出 www.zip"
+  - id: deserialization
+    heading: "第六步：先搞懂 PHP 序列化长什么样"
+  - id: length-escape
+    heading: "第五步：filter() 里藏了一个「长度 +1」"
+  - id: array-bypass
+    heading: "7.3 为什么 nickname 必须是数组"
 permalink: 2026/11/03/web-ctf-piapiapia/
 ---
 

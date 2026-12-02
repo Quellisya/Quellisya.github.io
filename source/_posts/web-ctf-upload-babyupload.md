@@ -19,6 +19,15 @@ difficulty: 入门
 topic: 文件上传
 series: 文件上传
 series_order: 3
+guide:
+  - id: mime-bypass
+    heading: "第一层：MIME 类型检查"
+  - id: suffix-bypass
+    heading: "第二层：文件名和后缀黑名单"
+  - id: content-bypass
+    heading: "第三层：内容黑名单"
+  - id: htaccess
+    heading: "第六层：把 .htaccess 和木马放进同一个目录"
 permalink: 2026/11/18/web-ctf-upload-babyupload/
 ---
 
