@@ -32,7 +32,7 @@
       "url": "https://github.com/Quellisya"
     }
   ]
-}</script><link rel="shortcut icon" href="/img/logo-seal.svg"><link rel="canonical" href="https://quellisya.github.io/2026/11/01/misc-wireshark-password/index.html"><link rel="preconnect" href="//cdn.jsdelivr.net"/><link rel="stylesheet" href="/css/index.css?v=5.7.0"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.3.1/css/all.min.css"><script>
+}</script><link rel="shortcut icon" href="/img/logo-seal.svg"><link rel="canonical" href="https://quellisya.github.io/2026/11/01/misc-wireshark-password/index.html"><link rel="preconnect" href="//cdn.jsdelivr.net"/><link rel="stylesheet" href="/css/index.css?v=5.7.0"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css" integrity="sha512-QeR2VH+lsBE5LSAe1Q5EnTBbe7XTBubt8dG93Y7gidSgdMCr8nVqKcfKAMyN96SV8KDbZVTDXChatu5G2KQGzg==" crossorigin="anonymous"><script>
     (() => {
       
     const saveToLocal = {
@@ -208,7 +208,7 @@
   isToc: true,
   pageType: 'post'
 }</script><link rel="stylesheet" href="/css/butterfly-custom.css"><link rel="stylesheet" href="/css/post-guide.css"><meta name="generator" content="Hexo 8.1.2"><link rel="alternate" href="/atom.xml" title="Quellisya's Blog" type="application/atom+xml">
-</head><body><div class="bg-animation" id="web_bg" style="background-image: url(/img/bg-ink-tech.svg);"></div><div id="sidebar"><div id="menu-mask"></div><div id="sidebar-menus"><div class="avatar-img text-center"><img src="/img/avatar-seal.svg" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="site-data text-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">43</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">165</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">20</div></a></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 首页</span></a></div><div class="menus_item"><a class="site-page" href="/categories/"><i class="fa-fw fas fa-layer-group"></i><span> 分类</span></a></div><div class="menus_item"><a class="site-page" href="/tags/"><i class="fa-fw fas fa-tags"></i><span> 标签</span></a></div><div class="menus_item"><a class="site-page" href="/archives/"><i class="fa-fw fas fa-archive"></i><span> 归档</span></a></div><div class="menus_item"><a class="site-page" target="_blank" rel="noopener" href="https://github.com/Quellisya"><i class="fa-fw fab fa-github"></i><span> GitHub</span></a></div></div></div></div><div class="post" id="body-wrap"><header class="post-bg fixed" id="page-header" style="background-image: url(/img/banner-ink-tech.svg);"><nav id="nav"><span id="blog-info"><a class="nav-site-title" href="/"><img class="site-icon" src="/img/logo-seal.svg" alt="Logo"><span class="site-name">Quellisya's Blog</span></a><a class="nav-page-title" href="/"><span class="site-name">[JBCTF] wireshark：从 HTTP 登录表单里找出 password</span><span class="site-name"><i class="fa-solid fa-circle-arrow-left"></i><span>  返回首页</span></span></a></span><div id="menus"><div id="search-button"><span class="site-page social-icon search"><i class="fas fa-search fa-fw"></i><span> 搜索</span></span></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 首页</span></a></div><div class="menus_item"><a class="site-page" href="/categories/"><i class="fa-fw fas fa-layer-group"></i><span> 分类</span></a></div><div class="menus_item"><a class="site-page" href="/tags/"><i class="fa-fw fas fa-tags"></i><span> 标签</span></a></div><div class="menus_item"><a class="site-page" href="/archives/"><i class="fa-fw fas fa-archive"></i><span> 归档</span></a></div><div class="menus_item"><a class="site-page" target="_blank" rel="noopener" href="https://github.com/Quellisya"><i class="fa-fw fab fa-github"></i><span> GitHub</span></a></div></div><div id="toggle-menu"><span class="site-page"><i class="fas fa-bars fa-fw"></i></span></div></div></nav><div id="post-info"><h1 class="post-title">[JBCTF] wireshark：从 HTTP 登录表单里找出 password</h1><div id="post-meta"><div class="meta-firstline"><span class="post-meta-date"><i class="far fa-calendar-alt fa-fw post-meta-icon"></i><span class="post-meta-label">发表于</span><time class="post-meta-date-created" datetime="2026-11-01T02:20:00.000Z" title="发表于 2026-11-01 10:20:00">2026-11-01</time><span class="post-meta-separator">|</span><i class="fas fa-history fa-fw post-meta-icon"></i><span class="post-meta-label">更新于</span><time class="post-meta-date-updated" datetime="2026-11-01T02:20:00.000Z" title="更新于 2026-11-01 10:20:00">2026-11-01</time></span><span class="post-meta-categories"><span class="post-meta-separator">|</span><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/categories/ctf/">CTF</a><i class="fas fa-angle-right post-meta-separator"></i><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/categories/ctf/misc/">Misc</a><i class="fas fa-angle-right post-meta-separator"></i><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/categories/ctf/misc/traffic-analysis/">流量分析</a></span></div><div class="meta-secondline"></div></div></div></header><main class="layout" id="content-inner"><div id="post"><article class="container post-content" id="article-container">
+</head><body><div class="bg-animation" id="web_bg" style="background-image: url(/img/bg-ink-tech.svg);"></div><div id="sidebar"><div id="menu-mask"></div><div id="sidebar-menus"><div class="avatar-img text-center"><img src="/img/avatar-seal.svg" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="site-data text-center"><a href="/archives/"><div class="headline">文章</div><div class="length-num">43</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">164</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">20</div></a></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 首页</span></a></div><div class="menus_item"><a class="site-page" href="/categories/"><i class="fa-fw fas fa-layer-group"></i><span> 分类</span></a></div><div class="menus_item"><a class="site-page" href="/tags/"><i class="fa-fw fas fa-tags"></i><span> 标签</span></a></div><div class="menus_item"><a class="site-page" href="/archives/"><i class="fa-fw fas fa-archive"></i><span> 归档</span></a></div><div class="menus_item"><a class="site-page" target="_blank" rel="noopener" href="https://github.com/Quellisya"><i class="fa-fw fab fa-github"></i><span> GitHub</span></a></div></div></div></div><div class="post" id="body-wrap"><header class="post-bg fixed" id="page-header" style="background-image: url(/img/banner-ink-tech.svg);"><nav id="nav"><span id="blog-info"><a class="nav-site-title" href="/"><img class="site-icon" src="/img/logo-seal.svg" alt="Logo"><span class="site-name">Quellisya's Blog</span></a><a class="nav-page-title" href="/"><span class="site-name">[JBCTF] wireshark：从 HTTP 登录表单里找出 password</span><span class="site-name"><i class="fa-solid fa-circle-arrow-left"></i><span>  返回首页</span></span></a></span><div id="menus"><div id="search-button"><span class="site-page social-icon search"><i class="fas fa-search fa-fw"></i><span> 搜索</span></span></div><div class="menus_items"><div class="menus_item"><a class="site-page" href="/"><i class="fa-fw fas fa-home"></i><span> 首页</span></a></div><div class="menus_item"><a class="site-page" href="/categories/"><i class="fa-fw fas fa-layer-group"></i><span> 分类</span></a></div><div class="menus_item"><a class="site-page" href="/tags/"><i class="fa-fw fas fa-tags"></i><span> 标签</span></a></div><div class="menus_item"><a class="site-page" href="/archives/"><i class="fa-fw fas fa-archive"></i><span> 归档</span></a></div><div class="menus_item"><a class="site-page" target="_blank" rel="noopener" href="https://github.com/Quellisya"><i class="fa-fw fab fa-github"></i><span> GitHub</span></a></div></div><div id="toggle-menu"><span class="site-page"><i class="fas fa-bars fa-fw"></i></span></div></div></nav><div id="post-info"><h1 class="post-title">[JBCTF] wireshark：从 HTTP 登录表单里找出 password</h1><div id="post-meta"><div class="meta-firstline"><span class="post-meta-date"><i class="far fa-calendar-alt fa-fw post-meta-icon"></i><span class="post-meta-label">发表于</span><time class="post-meta-date-created" datetime="2026-11-01T02:20:00.000Z" title="发表于 2026-11-01 10:20:00">2026-11-01</time><span class="post-meta-separator">|</span><i class="fas fa-history fa-fw post-meta-icon"></i><span class="post-meta-label">更新于</span><time class="post-meta-date-updated" datetime="2026-11-01T02:20:00.000Z" title="更新于 2026-11-01 10:20:00">2026-11-01</time></span><span class="post-meta-categories"><span class="post-meta-separator">|</span><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/categories/ctf/">CTF</a><i class="fas fa-angle-right post-meta-separator"></i><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/categories/ctf/misc/">Misc</a><i class="fas fa-angle-right post-meta-separator"></i><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/categories/ctf/misc/traffic-analysis/">流量分析</a></span></div><div class="meta-secondline"></div></div></div></header><main class="layout" id="content-inner"><div id="post"><article class="container post-content" id="article-container">
 <section class="q-guide" data-q-guide aria-label="做题指引">
   <div class="q-guide__stars" aria-hidden="true"></div>
   <div class="q-guide__head">
@@ -277,7 +277,7 @@
 <li><strong>难度</strong>：入门</li>
 <li><strong>考点</strong>：Wireshark 显示过滤器、HTTP POST、<code>application/x-www-form-urlencoded</code> 表单解析</li>
 <li><strong>工具</strong>：Wireshark（或 <code>tshark</code>）</li>
-<li><strong>关键过滤器</strong>：<code>http contains &quot;password&quot;</code>，也可以用 <code>http.request.method == &quot;POST&quot;</code></li>
+<li><strong>关键过滤器</strong>：<code>http contains "password"</code>，也可以用 <code>http.request.method == "POST"</code></li>
 <li><strong>关键字段</strong>：<code>HTML Form URL Encoded → password</code></li>
 <li><strong>flag</strong>：<code>flag{ffb7567a1d4f4abdffdb54e022f8facd}</code></li>
 </ul>
@@ -294,11 +294,11 @@
 </div>
 
 <div class="note default flat"><p><strong>做题路线</strong></p>
-<p><code>打开 pcap</code> → <code>看协议分布</code> → <code>过滤 http contains &quot;password&quot;</code> → <code>锁定登录 POST</code> → <code>展开 HTML Form URL Encoded</code> → <code>读出 password</code> → <code>包上 flag{}</code></p>
+<p><code>打开 pcap</code> → <code>看协议分布</code> → <code>过滤 http contains "password"</code> → <code>锁定登录 POST</code> → <code>展开 HTML Form URL Encoded</code> → <code>读出 password</code> → <code>包上 flag{}</code></p>
 </div>
 
 <h2 id="这道题在考什么"><a href="#这道题在考什么" class="headerlink" title="这道题在考什么"></a>这道题在考什么</h2><p>题目只有一句话：<strong>找 password</strong>。附件是一个 2015 年的抓包文件：</p>
-<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">dianli_jbctf_MISC_T10075_20150707_wireshark.pcap</span><br></pre></td></tr></table></figure>
+<figure class="highlight text"><table><tbody><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">dianli_jbctf_MISC_T10075_20150707_wireshark.pcap</span><br></pre></td></tr></tbody></table></figure>
 
 <p>这类题不考解密，也不考协议逆向。它考的是：</p>
 <ol>
@@ -363,7 +363,7 @@
 </div>
 
 <h2 id="第二步：用过滤器把-password-筛出来"><a href="#第二步：用过滤器把-password-筛出来" class="headerlink" title="第二步：用过滤器把 password 筛出来"></a>第二步：用过滤器把 password 筛出来</h2><p>Wireshark 顶部有一条显示过滤器输入框。题目要找 <code>password</code>，最直接的办法就是按内容搜：</p>
-<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">http contains &quot;password&quot;</span><br></pre></td></tr></table></figure>
+<figure class="highlight text"><table><tbody><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">http contains "password"</span><br></pre></td></tr></tbody></table></figure>
 
 <p>回车后，包列表只剩第 20 号包：</p>
 <p><img src="/2026/11/01/misc-wireshark-password/image-3.png" alt="过滤 http contains &quot;password&quot;"></p>
@@ -378,47 +378,47 @@
 </tr>
 </thead>
 <tbody><tr>
-<td><code>http contains &quot;password&quot;</code></td>
+<td><code>http contains "password"</code></td>
 <td>在 HTTP 层按内容搜</td>
 <td>命中第 20 号</td>
 </tr>
 <tr>
-<td><code>http.request.method == &quot;POST&quot;</code></td>
+<td><code>http.request.method == "POST"</code></td>
 <td>只看 POST</td>
 <td>也能命中第 20 号</td>
 </tr>
 <tr>
-<td><code>http.request.uri contains &quot;login&quot;</code></td>
+<td><code>http.request.uri contains "login"</code></td>
 <td>URI 里带 login</td>
 <td>也能命中</td>
 </tr>
 <tr>
-<td><code>urlencoded-form.key == &quot;password&quot;</code></td>
+<td><code>urlencoded-form.key == "password"</code></td>
 <td>只看表单里 key 为 password 的字段</td>
 <td>精确命中</td>
 </tr>
 <tr>
-<td><code>http.host == &quot;www.wooyun.org&quot;</code></td>
+<td><code>http.host == "www.wooyun.org"</code></td>
 <td>按 Host 过滤</td>
 <td>命中同一条会话</td>
 </tr>
 </tbody></table>
 <div class="note warning flat"><p>两个常见的写法错误：</p>
 <ol>
-<li><strong>字符串必须加双引号</strong>：<code>http contains password</code> 是错的，要写 <code>http contains &quot;password&quot;</code>。</li>
+<li><strong>字符串必须加双引号</strong>：<code>http contains password</code> 是错的，要写 <code>http contains "password"</code>。</li>
 <li><strong>大小写</strong>：<code>contains</code> 默认区分大小写。表单里的字段名是小写 <code>password</code>，所以搜小写；如果题目写的是 <code>Password</code>，就要对应改。</li>
 </ol>
 <p>另外，<code>http contains</code> 搜的是<strong>单个包</strong>的 HTTP 层内容。如果表单被拆到多个 TCP 分段里，单个包可能搜不全；这时用 <code>Follow HTTP Stream</code> 或 <code>tcp contains</code> 配合分段查看。</p>
 </div>
 
 <h2 id="第三步：展开包详情，读表单字段"><a href="#第三步：展开包详情，读表单字段" class="headerlink" title="第三步：展开包详情，读表单字段"></a>第三步：展开包详情，读表单字段</h2><p>选中第 20 号包，看中间的包详情。展开 <code>Hypertext Transfer Protocol</code>，再展开 <code>HTML Form URL Encoded</code>，会看到：</p>
-<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line">HTML Form URL Encoded: application/x-www-form-urlencoded</span><br><span class="line">    Form item: &quot;email&quot; = &quot;flag&quot;</span><br><span class="line">        Key: email</span><br><span class="line">        Value: flag</span><br><span class="line">    Form item: &quot;password&quot; = &quot;ffb7567a1d4f4abdffdb54e022f8facd&quot;</span><br><span class="line">        Key: password</span><br><span class="line">        Value: ffb7567a1d4f4abdffdb54e022f8facd</span><br><span class="line">    ...</span><br></pre></td></tr></table></figure>
+<figure class="highlight text"><table><tbody><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line">HTML Form URL Encoded: application/x-www-form-urlencoded</span><br><span class="line">    Form item: "email" = "flag"</span><br><span class="line">        Key: email</span><br><span class="line">        Value: flag</span><br><span class="line">    Form item: "password" = "ffb7567a1d4f4abdffdb54e022f8facd"</span><br><span class="line">        Key: password</span><br><span class="line">        Value: ffb7567a1d4f4abdffdb54e022f8facd</span><br><span class="line">    ...</span><br></pre></td></tr></tbody></table></figure>
 
 <p>其中最关键的两行：</p>
-<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">Key: password</span><br><span class="line">Value: ffb7567a1d4f4abdffdb54e022f8facd</span><br></pre></td></tr></table></figure>
+<figure class="highlight text"><table><tbody><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">Key: password</span><br><span class="line">Value: ffb7567a1d4f4abdffdb54e022f8facd</span><br></pre></td></tr></tbody></table></figure>
 
-<p>这就是题目要找的 <code>password</code>。右侧的十六进制&#x2F;ASCII 视图也能看到同一段数据：</p>
-<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">...password=ffb7567a1d4f4abdffdb54e022f8facd...</span><br></pre></td></tr></table></figure>
+<p>这就是题目要找的 <code>password</code>。右侧的十六进制/ASCII 视图也能看到同一段数据：</p>
+<figure class="highlight text"><table><tbody><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">...password=ffb7567a1d4f4abdffdb54e022f8facd...</span><br></pre></td></tr></tbody></table></figure>
 
 <div class="note success flat"><p><strong>Wireshark 已经把表单拆好了，不需要自己解析。</strong></p>
 <p>看到 <code>application/x-www-form-urlencoded</code>，Wireshark 会自动把请求体解析成 <code>Form item</code> 列表。你只要展开 <code>HTML Form URL Encoded</code>，找到 <code>password</code> 对应的 <code>Value</code> 即可。</p>
@@ -426,7 +426,7 @@
 </div>
 
 <h3 id="3-1-顺便看懂-x-www-form-urlencoded"><a href="#3-1-顺便看懂-x-www-form-urlencoded" class="headerlink" title="3.1 顺便看懂 x-www-form-urlencoded"></a>3.1 顺便看懂 <code>x-www-form-urlencoded</code></h3><p>请求体大概是这个形状：</p>
-<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">email=flag&amp;key=email&amp;value=flag&amp;password=ffb7567a1d4f4abdffdb54e022f8facd&amp;...</span><br></pre></td></tr></table></figure>
+<figure class="highlight text"><table><tbody><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">email=flag&amp;key=email&amp;value=flag&amp;password=ffb7567a1d4f4abdffdb54e022f8facd&amp;...</span><br></pre></td></tr></tbody></table></figure>
 
 <p>规则很简单：</p>
 <table>
@@ -446,12 +446,12 @@
 </tr>
 <tr>
 <td>特殊字符做 URL 编码</td>
-<td>空格 → <code>+</code> 或 <code>%20</code>，中文&#x2F;符号 → <code>%XX</code></td>
+<td>空格 → <code>+</code> 或 <code>%20</code>，中文/符号 → <code>%XX</code></td>
 </tr>
 </tbody></table>
 <p>所以 <code>password=ffb7567a...</code> 就是「字段名 password，值 ffb7567a…」。</p>
 <h2 id="第四步：换一种看法——Follow-HTTP-Stream"><a href="#第四步：换一种看法——Follow-HTTP-Stream" class="headerlink" title="第四步：换一种看法——Follow HTTP Stream"></a>第四步：换一种看法——Follow HTTP Stream</h2><p>如果包详情里的字段太多、看不清，可以右键第 20 号包 → <strong><code>Follow → HTTP Stream</code></strong>。弹窗会把整个请求还原出来：</p>
-<figure class="highlight http"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">POST</span> <span class="string">/user.php?action=login&amp;do=login</span> <span class="meta">HTTP/1.1</span></span><br><span class="line"><span class="attribute">Host</span><span class="punctuation">: </span>www.wooyun.org</span><br><span class="line"><span class="attribute">User-Agent</span><span class="punctuation">: </span>Mozilla/5.0 ...</span><br><span class="line"><span class="attribute">Content-Type</span><span class="punctuation">: </span>application/x-www-form-urlencoded</span><br><span class="line"><span class="attribute">Content-Length</span><span class="punctuation">: </span>65</span><br><span class="line"></span><br><span class="line"><span class="language-freedesktop"><span class="attr">email</span><span class="operator">=</span>flag&amp;key<span class="operator">=</span>email&amp;value<span class="operator">=</span>flag&amp;password<span class="operator">=</span>ffb7567a1d4f4abdffdb54e022f8facd&amp;...</span></span><br></pre></td></tr></table></figure>
+<figure class="highlight http"><table><tbody><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">POST</span> <span class="string">/user.php?action=login&amp;do=login</span> <span class="meta">HTTP/1.1</span></span><br><span class="line"><span class="attribute">Host</span><span class="punctuation">: </span>www.wooyun.org</span><br><span class="line"><span class="attribute">User-Agent</span><span class="punctuation">: </span>Mozilla/5.0 ...</span><br><span class="line"><span class="attribute">Content-Type</span><span class="punctuation">: </span>application/x-www-form-urlencoded</span><br><span class="line"><span class="attribute">Content-Length</span><span class="punctuation">: </span>65</span><br><span class="line"></span><br><span class="line"><span class="language-freedesktop"><span class="attr">email</span><span class="operator">=</span>flag&amp;key<span class="operator">=</span>email&amp;value<span class="operator">=</span>flag&amp;password<span class="operator">=</span>ffb7567a1d4f4abdffdb54e022f8facd&amp;...</span></span><br></pre></td></tr></tbody></table></figure>
 
 <p>在弹窗里按 <code>Ctrl+F</code> 搜 <code>password</code>，直接跳到对应位置。</p>
 <div class="note info flat"><p><strong>Follow HTTP Stream 和包详情的区别：</strong></p>
@@ -462,11 +462,11 @@
 <p>两个都用一遍，互相验证，最稳。</p>
 </div>
 
-<h2 id="第五步：提交-flag"><a href="#第五步：提交-flag" class="headerlink" title="第五步：提交 flag"></a>第五步：提交 flag</h2><p>题目说「找到 value 的值，包裹 <code>flag&#123;&#125;</code>」。所以：</p>
-<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">password = ffb7567a1d4f4abdffdb54e022f8facd</span><br><span class="line">flag     = flag&#123;ffb7567a1d4f4abdffdb54e022f8facd&#125;</span><br></pre></td></tr></table></figure>
+<h2 id="第五步：提交-flag"><a href="#第五步：提交-flag" class="headerlink" title="第五步：提交 flag"></a>第五步：提交 flag</h2><p>题目说「找到 value 的值，包裹 <code>flag{}</code>」。所以：</p>
+<figure class="highlight text"><table><tbody><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">password = ffb7567a1d4f4abdffdb54e022f8facd</span><br><span class="line">flag     = flag{ffb7567a1d4f4abdffdb54e022f8facd}</span><br></pre></td></tr></tbody></table></figure>
 
 <p>提交：</p>
-<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">flag&#123;ffb7567a1d4f4abdffdb54e022f8facd&#125;</span><br></pre></td></tr></table></figure>
+<figure class="highlight text"><table><tbody><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">flag{ffb7567a1d4f4abdffdb54e022f8facd}</span><br></pre></td></tr></tbody></table></figure>
 
 <div class="note warning flat"><p>抄写时注意：</p>
 <ul>
@@ -478,16 +478,16 @@
 </div>
 
 <h2 id="第六步：用-tshark-验证（可选）"><a href="#第六步：用-tshark-验证（可选）" class="headerlink" title="第六步：用 tshark 验证（可选）"></a>第六步：用 tshark 验证（可选）</h2><p>不想开图形界面，可以用命令行版 Wireshark：</p>
-<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># 只看命中 password 的请求 URI</span></span><br><span class="line">tshark -r dianli_jbctf_MISC_T10075_20150707_wireshark.pcap \</span><br><span class="line">  -Y <span class="string">&#x27;http contains &quot;password&quot;&#x27;</span> \</span><br><span class="line">  -T fields -e frame.number -e http.request.uri</span><br><span class="line"></span><br><span class="line"><span class="comment"># 直接提取表单里的 password 字段</span></span><br><span class="line">tshark -r dianli_jbctf_MISC_T10075_20150707_wireshark.pcap \</span><br><span class="line">  -Y <span class="string">&#x27;urlencoded-form.key == &quot;password&quot;&#x27;</span> \</span><br><span class="line">  -T fields -e urlencoded-form.value</span><br></pre></td></tr></table></figure>
+<figure class="highlight bash"><table><tbody><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br></pre></td><td class="code"><pre><span class="line"><span class="comment"># 只看命中 password 的请求 URI</span></span><br><span class="line">tshark -r dianli_jbctf_MISC_T10075_20150707_wireshark.pcap \</span><br><span class="line">  -Y <span class="string">'http contains "password"'</span> \</span><br><span class="line">  -T fields -e frame.number -e http.request.uri</span><br><span class="line"></span><br><span class="line"><span class="comment"># 直接提取表单里的 password 字段</span></span><br><span class="line">tshark -r dianli_jbctf_MISC_T10075_20150707_wireshark.pcap \</span><br><span class="line">  -Y <span class="string">'urlencoded-form.key == "password"'</span> \</span><br><span class="line">  -T fields -e urlencoded-form.value</span><br></pre></td></tr></tbody></table></figure>
 
 <p>第二条命令应该直接输出：</p>
-<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">ffb7567a1d4f4abdffdb54e022f8facd</span><br></pre></td></tr></table></figure>
+<figure class="highlight text"><table><tbody><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">ffb7567a1d4f4abdffdb54e022f8facd</span><br></pre></td></tr></tbody></table></figure>
 
 <p>也可以先跑一遍 <code>strings</code> 做快速试探：</p>
-<figure class="highlight bash"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">strings dianli_jbctf_MISC_T10075_20150707_wireshark.pcap | grep -i password</span><br></pre></td></tr></table></figure>
+<figure class="highlight bash"><table><tbody><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">strings dianli_jbctf_MISC_T10075_20150707_wireshark.pcap | grep -i password</span><br></pre></td></tr></tbody></table></figure>
 
 <p>如果 pcap 没有压缩，通常能看到：</p>
-<figure class="highlight text"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">password=ffb7567a1d4f4abdffdb54e022f8facd</span><br></pre></td></tr></table></figure>
+<figure class="highlight text"><table><tbody><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">password=ffb7567a1d4f4abdffdb54e022f8facd</span><br></pre></td></tr></tbody></table></figure>
 
 <div class="note info flat"><p><code>strings</code> 只适合<strong>未压缩、未加密</strong>的明文流量。遇到 HTTPS、gzip 压缩或者二进制协议，<code>strings</code> 可能什么都搜不到，这时还是回到 Wireshark 的协议解析和 Follow Stream。</p>
 </div>
@@ -495,7 +495,7 @@
 <h2 id="过滤器与字段速查卡"><a href="#过滤器与字段速查卡" class="headerlink" title="过滤器与字段速查卡"></a>过滤器与字段速查卡</h2><table>
 <thead>
 <tr>
-<th>过滤器 &#x2F; 字段</th>
+<th>过滤器 / 字段</th>
 <th>作用</th>
 <th>本题用法</th>
 </tr>
@@ -511,22 +511,22 @@
 <td>排除响应</td>
 </tr>
 <tr>
-<td><code>http.request.method == &quot;POST&quot;</code></td>
+<td><code>http.request.method == "POST"</code></td>
 <td>只看 POST</td>
-<td>找登录&#x2F;提交</td>
+<td>找登录/提交</td>
 </tr>
 <tr>
-<td><code>http.request.uri contains &quot;login&quot;</code></td>
+<td><code>http.request.uri contains "login"</code></td>
 <td>URI 含 login</td>
 <td>定位登录接口</td>
 </tr>
 <tr>
-<td><code>http contains &quot;password&quot;</code></td>
+<td><code>http contains "password"</code></td>
 <td>HTTP 层按内容搜</td>
 <td><strong>本题核心</strong></td>
 </tr>
 <tr>
-<td><code>urlencoded-form.key == &quot;password&quot;</code></td>
+<td><code>urlencoded-form.key == "password"</code></td>
 <td>表单 key 精确匹配</td>
 <td>最精确</td>
 </tr>
@@ -536,17 +536,17 @@
 <td>提取值</td>
 </tr>
 <tr>
-<td><code>tcp contains &quot;password&quot;</code></td>
+<td><code>tcp contains "password"</code></td>
 <td>TCP 载荷按内容搜</td>
 <td>备用</td>
 </tr>
 <tr>
-<td><code>frame contains &quot;password&quot;</code></td>
+<td><code>frame contains "password"</code></td>
 <td>整帧按内容搜</td>
 <td>备用</td>
 </tr>
 <tr>
-<td><code>http.host == &quot;www.wooyun.org&quot;</code></td>
+<td><code>http.host == "www.wooyun.org"</code></td>
 <td>按 Host 过滤</td>
 <td>锁定站点</td>
 </tr>
@@ -557,7 +557,7 @@
 </tr>
 </tbody></table>
 <div class="note info flat"><p><strong>怎么知道 <code>urlencoded-form</code> 这个字段名？</strong></p>
-<p>在包详情里点一下 <code>Form item: &quot;password&quot;</code> 那一行，Wireshark 底部状态栏会显示对应的显示过滤器字段名，例如 <code>urlencoded-form.key</code>。这是学习过滤器字段最快的方法：<strong>点字段，看底部提示</strong>。</p>
+<p>在包详情里点一下 <code>Form item: "password"</code> 那一行，Wireshark 底部状态栏会显示对应的显示过滤器字段名，例如 <code>urlencoded-form.key</code>。这是学习过滤器字段最快的方法：<strong>点字段，看底部提示</strong>。</p>
 </div>
 
 <h2 id="新手常见问题"><a href="#新手常见问题" class="headerlink" title="新手常见问题"></a>新手常见问题</h2><details class="note nx-note info">
@@ -623,7 +623,7 @@
 </details>
 
 <details class="note nx-note info">
-<summary><p><strong>Q8：<code>Follow HTTP Stream</code> 里内容显示不全 &#x2F; 乱码？</strong></p>
+<summary><p><strong>Q8：<code>Follow HTTP Stream</code> 里内容显示不全 / 乱码？</strong></p>
 </summary>
 <div class="nx-note__body"><p>在弹窗底部切换 <code>Show data as</code>：<code>ASCII</code> 看文本，<code>Hex Dump</code> 看字节。如果请求体是 gzip 压缩的，需要先解压；本题是明文表单，直接看 ASCII 即可。</p>
 </div>
@@ -640,14 +640,14 @@
 <thead>
 <tr>
 <th>操作</th>
-<th>路径 &#x2F; 命令</th>
+<th>路径 / 命令</th>
 <th>说明</th>
 </tr>
 </thead>
 <tbody><tr>
 <td>打开 pcap</td>
 <td><code>File → Open</code></td>
-<td>支持 pcap &#x2F; pcapng</td>
+<td>支持 pcap / pcapng</td>
 </tr>
 <tr>
 <td>协议分布</td>
@@ -662,7 +662,7 @@
 <tr>
 <td>显示过滤器</td>
 <td>顶部输入框</td>
-<td><code>http contains &quot;password&quot;</code></td>
+<td><code>http contains "password"</code></td>
 </tr>
 <tr>
 <td>包详情字段</td>
@@ -686,8 +686,8 @@
 </tr>
 <tr>
 <td>命令行过滤</td>
-<td><code>tshark -Y &#39;...&#39;</code></td>
-<td>批量&#x2F;脚本化</td>
+<td><code>tshark -Y '...'</code></td>
+<td>批量/脚本化</td>
 </tr>
 <tr>
 <td>快速试探</td>
@@ -721,10 +721,10 @@
 </tr>
 <tr>
 <td>抓包泄露凭证</td>
-<td>网络分段、无线加密（WPA2&#x2F;WPA3）、802.1X</td>
+<td>网络分段、无线加密（WPA2/WPA3）、802.1X</td>
 </tr>
 <tr>
-<td>日志&#x2F;抓包留存</td>
+<td>日志/抓包留存</td>
 <td>对 pcap 和日志做脱敏，限制访问权限</td>
 </tr>
 <tr>
@@ -746,4 +746,4 @@
     <ol class="series-nav__list"><li><a href="&#x2F;2026&#x2F;10&#x2F;30&#x2F;misc-lsb-mirror-world&#x2F;">[BUUCTF] 镜子里面的世界：用 StegSolve 提取 LSB 隐写</a></li><li><a href="&#x2F;2026&#x2F;10&#x2F;30&#x2F;misc-base64-nways&#x2F;">[BUUCTF] N种方法解决：一个假的 KEY.exe，真身是 Base64 藏图</a></li><li><a href="&#x2F;2026&#x2F;10&#x2F;30&#x2F;misc-traffic-easycap&#x2F;">[BUUCTF] easycap：Wireshark 跟流，发现每包只带一个字符</a></li><li><a href="&#x2F;2026&#x2F;10&#x2F;30&#x2F;misc-voip-rtp&#x2F;">[BUUCTF] voip：Wireshark RTP 播放器听出 flag</a></li><li><a href="&#x2F;2026&#x2F;11&#x2F;01&#x2F;misc-traffic-sniffed&#x2F;">[BUUCTF] 被嗅探的流量：用 HTTP 过滤器从 POST 上传里捞出 flag</a></li><li class="is-current"><a href="&#x2F;2026&#x2F;11&#x2F;01&#x2F;misc-wireshark-password&#x2F;">[JBCTF] wireshark：从 HTTP 登录表单里找出 password</a></li></ol>
     <div class="series-nav__links"><a class="series-nav__prev" href="&#x2F;2026&#x2F;11&#x2F;01&#x2F;misc-traffic-sniffed&#x2F;"><i class="fas fa-arrow-left"></i>[BUUCTF] 被嗅探的流量：用 HTTP 过滤器从 POST 上传里捞出 flag</a></div>
   </div>
-</details></article><div class="post-copyright"><div class="post-copyright__author"><span class="post-copyright-meta"><i class="fas fa-circle-user fa-fw"></i>文章作者: </span><span class="post-copyright-info"><a target="_blank" rel="noopener" href="https://github.com/Quellisya">Quellisya</a></span></div><div class="post-copyright__type"><span class="post-copyright-meta"><i class="fas fa-square-arrow-up-right fa-fw"></i>文章链接: </span><span class="post-copyright-info"><a href="https://quellisya.github.io/2026/11/01/misc-wireshark-password/">https://quellisya.github.io/2026/11/01/misc-wireshark-password/</a></span></div><div class="post-copyright__notice"><span class="post-copyright-meta"><i class="fas fa-circle-exclamation fa-fw"></i>版权声明: </span><span class="post-copyright-info">本博客所有文章除特别声明外，均采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a> 许可协议。转载请注明来源 <a href="https://Quellisya.github.io" target="_blank">Quellisya's Blog</a>！</span></div></div><div class="tag_share"><div class="post-meta__tag-list"><a class="post-meta__tags" href="/tags/Misc/">Misc</a><a class="post-meta__tags" href="/tags/Wireshark/">Wireshark</a><a class="post-meta__tags" href="/tags/%E6%B5%81%E9%87%8F%E5%88%86%E6%9E%90/">流量分析</a><a class="post-meta__tags" href="/tags/HTTP/">HTTP</a><a class="post-meta__tags" href="/tags/POST/">POST</a><a class="post-meta__tags" href="/tags/%E8%A1%A8%E5%8D%95/">表单</a><a class="post-meta__tags" href="/tags/JBCTF/">JBCTF</a></div><div class="post-share"><div class="social-share" data-image="/img/avatar-seal.svg" data-sites="facebook,x,wechat,weibo,qq"></div><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.6/sharejs/dist/css/share.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.6/sharejs/dist/js/social-share.min.js" defer></script></div></div></div><div class="aside-content" id="aside-content"><div class="card-widget card-info text-center"><div class="avatar-img"><img src="/img/avatar-seal.svg" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="author-info-name">Quellisya</div><div class="author-info-description">记录 CTF 与 Web 安全的学习笔记，把每一步讲清楚。</div><div class="site-data"><a href="/archives/"><div class="headline">文章</div><div class="length-num">43</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">165</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">20</div></a></div><a id="card-info-btn" target="_blank" rel="noopener" href="https://github.com/Quellisya"><i class="fab fa-github"></i><span>Follow Me</span></a><div class="card-info-social-icons"><a class="social-icon" href="https://github.com/Quellisya" target="_blank" title="Github"><i class="fab fa-github" style="color: #0f2f32;"></i></a></div></div><div class="card-widget card-announcement"><div class="item-headline"><i class="fas fa-bullhorn fa-shake"></i><span>公告</span></div><div class="announcement_content">循墨迹读代码，借微光见漏洞。</div></div><div class="sticky_layout"><div class="card-widget" id="card-toc"><div class="item-headline"><i class="fas fa-stream"></i><span>目录</span><span class="toc-percentage"></span></div><div class="toc-content"><ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E8%BF%99%E9%81%93%E9%A2%98%E5%9C%A8%E8%80%83%E4%BB%80%E4%B9%88"><span class="toc-text">这道题在考什么</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%AC%AC%E4%B8%80%E6%AD%A5%EF%BC%9A%E6%89%93%E5%BC%80-pcap%EF%BC%8C%E5%85%88%E7%9C%8B%E5%85%A8%E8%B2%8C"><span class="toc-text">第一步：打开 pcap，先看全貌</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%AC%AC%E4%BA%8C%E6%AD%A5%EF%BC%9A%E7%94%A8%E8%BF%87%E6%BB%A4%E5%99%A8%E6%8A%8A-password-%E7%AD%9B%E5%87%BA%E6%9D%A5"><span class="toc-text">第二步：用过滤器把 password 筛出来</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%AC%AC%E4%B8%89%E6%AD%A5%EF%BC%9A%E5%B1%95%E5%BC%80%E5%8C%85%E8%AF%A6%E6%83%85%EF%BC%8C%E8%AF%BB%E8%A1%A8%E5%8D%95%E5%AD%97%E6%AE%B5"><span class="toc-text">第三步：展开包详情，读表单字段</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#3-1-%E9%A1%BA%E4%BE%BF%E7%9C%8B%E6%87%82-x-www-form-urlencoded"><span class="toc-text">3.1 顺便看懂 x-www-form-urlencoded</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%AC%AC%E5%9B%9B%E6%AD%A5%EF%BC%9A%E6%8D%A2%E4%B8%80%E7%A7%8D%E7%9C%8B%E6%B3%95%E2%80%94%E2%80%94Follow-HTTP-Stream"><span class="toc-text">第四步：换一种看法——Follow HTTP Stream</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%AC%AC%E4%BA%94%E6%AD%A5%EF%BC%9A%E6%8F%90%E4%BA%A4-flag"><span class="toc-text">第五步：提交 flag</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%AC%AC%E5%85%AD%E6%AD%A5%EF%BC%9A%E7%94%A8-tshark-%E9%AA%8C%E8%AF%81%EF%BC%88%E5%8F%AF%E9%80%89%EF%BC%89"><span class="toc-text">第六步：用 tshark 验证（可选）</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E8%BF%87%E6%BB%A4%E5%99%A8%E4%B8%8E%E5%AD%97%E6%AE%B5%E9%80%9F%E6%9F%A5%E5%8D%A1"><span class="toc-text">过滤器与字段速查卡</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%96%B0%E6%89%8B%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98"><span class="toc-text">新手常见问题</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%B7%A5%E5%85%B7%E9%80%9F%E6%9F%A5%E5%8D%A1"><span class="toc-text">工具速查卡</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E9%A1%BA%E6%89%8B%E8%81%8A%E8%81%8A%EF%BC%9A%E6%98%8E%E6%96%87%E7%99%BB%E5%BD%95%E7%9A%84%E4%BB%A3%E4%BB%B7"><span class="toc-text">顺手聊聊：明文登录的代价</span></a></li></ol></div></div><div class="card-widget card-recent-post"><div class="item-headline"><i class="fas fa-history"></i><span>最新文章</span></div><div class="aside-list"><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/2026/12/02/web-ctf-babypython/" title="国赛总决赛复现 babypython：ZIP 符号链接读 /proc/self/environ，绕过 admin 拿 flag">国赛总决赛复现 babypython：ZIP 符号链接读 /proc/self/environ，绕过 admin 拿 flag</a><time datetime="2026-12-02T12:00:00.000Z" title="发表于 2026-12-02 20:00:00">2026-12-02</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/2026/11/29/pwn-ctf-jarvisoj-level3-x64/" title="Pwn 入门：Jarvis OJ level3_x64——没有 pop rdx，借 read 留下的 0x200 泄露整张 GOT 表">Pwn 入门：Jarvis OJ level3_x64——没有 pop rdx，借 read 留下的 0x200 泄露整张 GOT 表</a><time datetime="2026-11-29T07:00:00.000Z" title="发表于 2026-11-29 15:00:00">2026-11-29</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/2026/11/26/pwn-ctf-ret2syscall-warmup/" title="Pwn 入门：[0CTF 2016] warmup——没有 pop eax 的 ret2syscall 与逐格栈迁移">Pwn 入门：[0CTF 2016] warmup——没有 pop eax 的 ret2syscall 与逐格栈迁移</a><time datetime="2026-11-26T07:00:00.000Z" title="发表于 2026-11-26 15:00:00">2026-11-26</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/2026/11/25/pwn-ctf-ret2shellcode/" title="Pwn 入门：NewStarCTF ret2shellcode——PIE + NX 之下，程序自己 mmap 的 RWX 页">Pwn 入门：NewStarCTF ret2shellcode——PIE + NX 之下，程序自己 mmap 的 RWX 页</a><time datetime="2026-11-25T13:00:00.000Z" title="发表于 2026-11-25 21:00:00">2026-11-25</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/2026/11/23/web-ctf-nssround30-xiaotao-php/" title="[NSSRound#30 Duo] 小桃的 PHP 挑战：字符串自增、坏掉的正则、SHA-1 碰撞与任意文件读取">[NSSRound#30 Duo] 小桃的 PHP 挑战：字符串自增、坏掉的正则、SHA-1 碰撞与任意文件读取</a><time datetime="2026-11-23T09:00:00.000Z" title="发表于 2026-11-23 17:00:00">2026-11-23</time></div></div></div></div></div></div></main><footer id="footer"><div class="footer-other"><div class="footer-copyright"><span class="copyright">&copy;&nbsp;2025 - 2026 By Quellisya</span><span class="framework-info"><span>框架 </span><a target="_blank" rel="noopener" href="https://hexo.io">Hexo 8.1.2</a><span class="footer-separator">|</span><span>主题 </span><a target="_blank" rel="noopener" href="https://github.com/jerryc127/hexo-theme-butterfly">Butterfly 5.7.0</a></span></div><div class="footer_custom_text">以墨为舟，以码为桨 · CTF & Web Security Notes</div></div></footer></div><div id="rightside"><div id="rightside-config-hide"><button id="readmode" type="button" title="阅读模式"><i class="fas fa-book-open"></i></button><button id="darkmode" type="button" title="日间和夜间模式切换"><i class="fas fa-adjust"></i></button><button id="hide-aside-btn" type="button" title="单栏和双栏切换"><i class="fas fa-arrows-alt-h"></i></button></div><div id="rightside-config-show"><button id="rightside-config" type="button" title="设置"><i class="fas fa-cog fa-spin"></i></button><button class="close" id="mobile-toc-button" type="button" title="目录"><i class="fas fa-list-ul"></i></button><button id="go-up" type="button" title="回到顶部"><span class="scroll-percent"></span><i class="fas fa-arrow-up"></i></button></div></div><div><script src="/js/utils.js?v=5.7.0"></script><script src="/js/main.js?v=5.7.0"></script><div class="js-pjax"></div><script defer src="/js/butterfly-custom.js"></script><script defer src="/js/post-guide.js"></script><div id="local-search"><div class="search-dialog"><nav class="search-nav"><span class="search-dialog-title">搜索</span><i class="fas fa-spinner fa-pulse" id="loading-status" hidden="hidden"></i><button class="search-close-button"><i class="fas fa-times"></i></button></nav><div class="text-center" id="loading-database"><i class="fas fa-spinner fa-pulse"></i><span>  数据加载中</span></div><div class="local-search-input"><input placeholder="搜索笔记、题目或 payload…" type="text"/></div><hr/><div id="local-search-results"></div><div class="ais-Pagination" id="local-search-pagination" style="display:none;"><ul class="ais-Pagination-list"></ul></div><div id="local-search-stats"></div></div><div id="search-mask"></div><script src="/js/search/local-search.js?v=5.7.0"></script></div></div></body></html>
+</details></article><div class="post-copyright"><div class="post-copyright__author"><span class="post-copyright-meta"><i class="fas fa-circle-user fa-fw"></i>文章作者: </span><span class="post-copyright-info"><a target="_blank" rel="noopener" href="https://github.com/Quellisya">Quellisya</a></span></div><div class="post-copyright__type"><span class="post-copyright-meta"><i class="fas fa-square-arrow-up-right fa-fw"></i>文章链接: </span><span class="post-copyright-info"><a href="https://quellisya.github.io/2026/11/01/misc-wireshark-password/">https://quellisya.github.io/2026/11/01/misc-wireshark-password/</a></span></div><div class="post-copyright__notice"><span class="post-copyright-meta"><i class="fas fa-circle-exclamation fa-fw"></i>版权声明: </span><span class="post-copyright-info">本博客所有文章除特别声明外，均采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a> 许可协议。转载请注明来源 <a href="https://Quellisya.github.io" target="_blank">Quellisya's Blog</a>！</span></div></div><div class="tag_share"><div class="post-meta__tag-list"><a class="post-meta__tags" href="/tags/Misc/">Misc</a><a class="post-meta__tags" href="/tags/Wireshark/">Wireshark</a><a class="post-meta__tags" href="/tags/HTTP/">HTTP</a><a class="post-meta__tags" href="/tags/POST/">POST</a><a class="post-meta__tags" href="/tags/%E6%B5%81%E9%87%8F%E5%88%86%E6%9E%90/">流量分析</a><a class="post-meta__tags" href="/tags/%E8%A1%A8%E5%8D%95/">表单</a><a class="post-meta__tags" href="/tags/JBCTF/">JBCTF</a></div></div></div><div class="aside-content" id="aside-content"><div class="card-widget card-info text-center"><div class="avatar-img"><img src="/img/avatar-seal.svg" onerror="this.onerror=null;this.src='/img/friend_404.gif'" alt="avatar"/></div><div class="author-info-name">Quellisya</div><div class="author-info-description">记录 CTF 与 Web 安全的学习笔记，把每一步讲清楚。</div><div class="site-data"><a href="/archives/"><div class="headline">文章</div><div class="length-num">43</div></a><a href="/tags/"><div class="headline">标签</div><div class="length-num">164</div></a><a href="/categories/"><div class="headline">分类</div><div class="length-num">20</div></a></div><a id="card-info-btn" target="_blank" rel="noopener" href="https://github.com/Quellisya"><i class="fab fa-github"></i><span>Follow Me</span></a><div class="card-info-social-icons"><a class="social-icon" href="https://github.com/Quellisya" target="_blank" title="Github"><i class="fab fa-github" style="color: #0f2f32;"></i></a></div></div><div class="card-widget card-announcement"><div class="item-headline"><i class="fas fa-bullhorn fa-shake"></i><span>公告</span></div><div class="announcement_content">循墨迹读代码，借微光见漏洞。</div></div><div class="sticky_layout"><div class="card-widget" id="card-toc"><div class="item-headline"><i class="fas fa-stream"></i><span>目录</span><span class="toc-percentage"></span></div><div class="toc-content"><ol class="toc"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E8%BF%99%E9%81%93%E9%A2%98%E5%9C%A8%E8%80%83%E4%BB%80%E4%B9%88"><span class="toc-text">这道题在考什么</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%AC%AC%E4%B8%80%E6%AD%A5%EF%BC%9A%E6%89%93%E5%BC%80-pcap%EF%BC%8C%E5%85%88%E7%9C%8B%E5%85%A8%E8%B2%8C"><span class="toc-text">第一步：打开 pcap，先看全貌</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%AC%AC%E4%BA%8C%E6%AD%A5%EF%BC%9A%E7%94%A8%E8%BF%87%E6%BB%A4%E5%99%A8%E6%8A%8A-password-%E7%AD%9B%E5%87%BA%E6%9D%A5"><span class="toc-text">第二步：用过滤器把 password 筛出来</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%AC%AC%E4%B8%89%E6%AD%A5%EF%BC%9A%E5%B1%95%E5%BC%80%E5%8C%85%E8%AF%A6%E6%83%85%EF%BC%8C%E8%AF%BB%E8%A1%A8%E5%8D%95%E5%AD%97%E6%AE%B5"><span class="toc-text">第三步：展开包详情，读表单字段</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#3-1-%E9%A1%BA%E4%BE%BF%E7%9C%8B%E6%87%82-x-www-form-urlencoded"><span class="toc-text">3.1 顺便看懂 x-www-form-urlencoded</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%AC%AC%E5%9B%9B%E6%AD%A5%EF%BC%9A%E6%8D%A2%E4%B8%80%E7%A7%8D%E7%9C%8B%E6%B3%95%E2%80%94%E2%80%94Follow-HTTP-Stream"><span class="toc-text">第四步：换一种看法——Follow HTTP Stream</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%AC%AC%E4%BA%94%E6%AD%A5%EF%BC%9A%E6%8F%90%E4%BA%A4-flag"><span class="toc-text">第五步：提交 flag</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E7%AC%AC%E5%85%AD%E6%AD%A5%EF%BC%9A%E7%94%A8-tshark-%E9%AA%8C%E8%AF%81%EF%BC%88%E5%8F%AF%E9%80%89%EF%BC%89"><span class="toc-text">第六步：用 tshark 验证（可选）</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E8%BF%87%E6%BB%A4%E5%99%A8%E4%B8%8E%E5%AD%97%E6%AE%B5%E9%80%9F%E6%9F%A5%E5%8D%A1"><span class="toc-text">过滤器与字段速查卡</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E6%96%B0%E6%89%8B%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98"><span class="toc-text">新手常见问题</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E5%B7%A5%E5%85%B7%E9%80%9F%E6%9F%A5%E5%8D%A1"><span class="toc-text">工具速查卡</span></a></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E9%A1%BA%E6%89%8B%E8%81%8A%E8%81%8A%EF%BC%9A%E6%98%8E%E6%96%87%E7%99%BB%E5%BD%95%E7%9A%84%E4%BB%A3%E4%BB%B7"><span class="toc-text">顺手聊聊：明文登录的代价</span></a></li></ol></div></div><div class="card-widget card-recent-post"><div class="item-headline"><i class="fas fa-history"></i><span>最新文章</span></div><div class="aside-list"><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/2026/12/02/web-ctf-babypython/" title="国赛总决赛复现 babypython：ZIP 符号链接读 /proc/self/environ，绕过 admin 拿 flag">国赛总决赛复现 babypython：ZIP 符号链接读 /proc/self/environ，绕过 admin 拿 flag</a><time datetime="2026-12-02T12:00:00.000Z" title="发表于 2026-12-02 20:00:00">2026-12-02</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/2026/11/29/pwn-ctf-jarvisoj-level3-x64/" title="Pwn 入门：Jarvis OJ level3_x64——没有 pop rdx，借 read 留下的 0x200 泄露整张 GOT 表">Pwn 入门：Jarvis OJ level3_x64——没有 pop rdx，借 read 留下的 0x200 泄露整张 GOT 表</a><time datetime="2026-11-29T07:00:00.000Z" title="发表于 2026-11-29 15:00:00">2026-11-29</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/2026/11/26/pwn-ctf-ret2syscall-warmup/" title="Pwn 入门：[0CTF 2016] warmup——没有 pop eax 的 ret2syscall 与逐格栈迁移">Pwn 入门：[0CTF 2016] warmup——没有 pop eax 的 ret2syscall 与逐格栈迁移</a><time datetime="2026-11-26T07:00:00.000Z" title="发表于 2026-11-26 15:00:00">2026-11-26</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/2026/11/25/pwn-ctf-ret2shellcode/" title="Pwn 入门：NewStarCTF ret2shellcode——PIE + NX 之下，程序自己 mmap 的 RWX 页">Pwn 入门：NewStarCTF ret2shellcode——PIE + NX 之下，程序自己 mmap 的 RWX 页</a><time datetime="2026-11-25T13:00:00.000Z" title="发表于 2026-11-25 21:00:00">2026-11-25</time></div></div><div class="aside-list-item no-cover"><div class="content"><a class="title" href="/2026/11/23/web-ctf-nssround30-xiaotao-php/" title="[NSSRound#30 Duo] 小桃的 PHP 挑战：字符串自增、坏掉的正则、SHA-1 碰撞与任意文件读取">[NSSRound#30 Duo] 小桃的 PHP 挑战：字符串自增、坏掉的正则、SHA-1 碰撞与任意文件读取</a><time datetime="2026-11-23T09:00:00.000Z" title="发表于 2026-11-23 17:00:00">2026-11-23</time></div></div></div></div></div></div></main><footer id="footer"><div class="footer-other"><div class="footer-copyright"><span class="copyright">&copy;&nbsp;2025 - 2026 By Quellisya</span><span class="framework-info"><span>框架 </span><a target="_blank" rel="noopener" href="https://hexo.io">Hexo 8.1.2</a><span class="footer-separator">|</span><span>主题 </span><a target="_blank" rel="noopener" href="https://github.com/jerryc127/hexo-theme-butterfly">Butterfly 5.7.0</a></span></div><div class="footer_custom_text">以墨为舟，以码为桨 · CTF & Web Security Notes</div></div></footer></div><div id="rightside"><div id="rightside-config-hide"><button id="readmode" type="button" title="阅读模式"><i class="fas fa-book-open"></i></button><button id="darkmode" type="button" title="日间和夜间模式切换"><i class="fas fa-adjust"></i></button><button id="hide-aside-btn" type="button" title="单栏和双栏切换"><i class="fas fa-arrows-alt-h"></i></button></div><div id="rightside-config-show"><button id="rightside-config" type="button" title="设置"><i class="fas fa-cog fa-spin"></i></button><button class="close" id="mobile-toc-button" type="button" title="目录"><i class="fas fa-list-ul"></i></button><button id="go-up" type="button" title="回到顶部"><span class="scroll-percent"></span><i class="fas fa-arrow-up"></i></button></div></div><div><script src="/js/utils.js?v=5.7.0"></script><script src="/js/main.js?v=5.7.0"></script><div class="js-pjax"></div><script defer src="/js/butterfly-custom.js"></script><script defer src="/js/post-guide.js"></script><div id="local-search"><div class="search-dialog"><nav class="search-nav"><span class="search-dialog-title">搜索</span><i class="fas fa-spinner fa-pulse" id="loading-status" hidden="hidden"></i><button class="search-close-button"><i class="fas fa-times"></i></button></nav><div class="text-center" id="loading-database"><i class="fas fa-spinner fa-pulse"></i><span>  数据加载中</span></div><div class="local-search-input"><input placeholder="搜索笔记、题目或 payload…" type="text"/></div><hr/><div id="local-search-results"></div><div class="ais-Pagination" id="local-search-pagination" style="display:none;"><ul class="ais-Pagination-list"></ul></div><div id="local-search-stats"></div></div><div id="search-mask"></div><script src="/js/search/local-search.js?v=5.7.0"></script></div></div></body></html>
