@@ -128,7 +128,7 @@ feed:
   type: atom
   path: atom.xml
   limit: 20
-  content: true
+  content: false
   content_limit: 140
   content_limit_delim: ' '
   order_by: -date
@@ -137,7 +137,7 @@ feed:
 search:
   path: search.xml
   field: post
-  format: html
+  format: striptags
   limit: 10000
 
 # Deployment

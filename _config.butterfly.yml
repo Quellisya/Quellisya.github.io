@@ -163,6 +163,13 @@ search:
     pagination:
       enable: false
 
+share:
+  use: ''
+
+CDN:
+  option:
+    fontawesome: https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css
+
 # 主题色：青瓷 + 金 + 朱砂
 theme_color:
   enable: true

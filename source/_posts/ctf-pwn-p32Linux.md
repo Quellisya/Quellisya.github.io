@@ -13,7 +13,7 @@ tags:
   - 32位
   - cdecl
   - pwntools
-  - gdb
+  - GDB
   - pwndbg
   - 3dsctf2016
 description: 从 64 位切到 32 位的第一道 ret2text：用 file / checksec 判断位数和静态链接，在 IDA 里看懂 sub esp,0x3c 与 56 字节偏移，按 cdecl 规则把 get_flag 的两个参数摆到栈上，讲清楚 [esp+0x10] / [esp+0x14] 的来历、为什么必须再返回到 exit，最后用 gdb 的 telescope 亲眼确认栈布局。

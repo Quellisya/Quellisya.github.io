@@ -13,7 +13,7 @@ tags:
   - 浮点数
   - IEEE754
   - pwntools
-  - gdb
+  - GDB
   - pwndbg
   - CISCN2019
 description: 从 file / checksec 到 IDA 伪代码，讲清楚这题为什么不打返回地址而是改写相邻的 float v2：44 字节偏移怎么算、11.28125 为什么在内存里是 00 80 34 41、struct.pack('<f', ...) 和 p32(0x41348000) 是什么关系，最后用 pwntools 的 gdb.debug 单步到 gets 之后，在 xmm0 和栈上确认 payload 真的覆盖成功。

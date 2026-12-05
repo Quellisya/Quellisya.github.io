@@ -300,5 +300,5 @@ hexo.extend.filter.register('after_render:html', function(html, locals) {
   </div>
 </section>`;
 
-  return html.replace(/(<article[^>]*id="article-container"[^>]*>)/, '$1' + guide);
+  return html.replace(/<article[^>]*id="article-container"[^>]*>/, article => article + guide);
 }, 11);

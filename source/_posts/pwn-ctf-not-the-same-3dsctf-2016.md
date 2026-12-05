@@ -16,7 +16,7 @@ tags:
   - printf
   - exit
   - pwntools
-  - gdb
+  - GDB
   - pwndbg
   - 3dsctf2016
 description: 这道题把 32 位 ret2text 的完整链路走了一遍：get_secret 只把 flag 读进全局变量、不打印，所以要在栈上手工搭出 get_secret → printf(flag) → exit 的假调用栈。重点讲清楚 45 字节偏移怎么从 sub esp,0x3c 和 v4 的 esp+0xf 算出来、cdecl 的参数位置、为什么必须用 exit 收尾，以及 gdb 里 telescope 看到的栈布局。

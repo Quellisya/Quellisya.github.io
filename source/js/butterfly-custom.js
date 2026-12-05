@@ -83,8 +83,9 @@
         const other = nodes[j];
         const dx = node.x - other.x;
         const dy = node.y - other.y;
-        const dist = Math.sqrt(dx * dx + dy * dy);
-        if (dist < 110) {
+        const distanceSquared = dx * dx + dy * dy;
+        if (distanceSquared < 110 * 110) {
+          const dist = Math.sqrt(distanceSquared);
           ctx.beginPath();
           ctx.moveTo(node.x, node.y);
           ctx.lineTo(other.x, other.y);
@@ -100,8 +101,9 @@
         const node = nodes[i];
         const dx = node.x - mouse.x;
         const dy = node.y - mouse.y;
-        const dist = Math.sqrt(dx * dx + dy * dy);
-        if (dist < 160) {
+        const distanceSquared = dx * dx + dy * dy;
+        if (distanceSquared < 160 * 160) {
+          const dist = Math.sqrt(distanceSquared);
           ctx.beginPath();
           ctx.moveTo(node.x, node.y);
           ctx.lineTo(mouse.x, mouse.y);

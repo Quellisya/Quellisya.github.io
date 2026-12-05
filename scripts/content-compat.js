@@ -8,38 +8,16 @@
  *   - {% note info **Q1：...** %}...{% endnote %}  （可折叠问答）
  *   - {% note think **思考 01｜...** %}...{% endnote %}  （思考题，可折叠答案）
  *
- * Butterfly 的 label 参数顺序不同，note 也不支持带标题的折叠形式。
- * 这里在渲染前做一次转换，正文无需逐篇修改。
+ * 在 Hexo 解析完代码区以后处理旧标签，保留 Butterfly 原生标签的行为。
  */
 
-const TITLED_NOTE = /{%\s*note\s+(primary|info|success|warning|danger|default|think)\s+((?:(?!%}|\n).)+?)\s*%}([\s\S]*?){%\s*endnote\s*%}/g;
-const LABEL = /{%\s*label\s+([a-zA-Z-]+)@((?:(?!%}|\n).)+?)\s*%}/g;
+const NOTE_TYPES = new Set(['primary', 'info', 'success', 'warning', 'danger', 'default', 'think']);
+const NATIVE_NOTE_OPTIONS = /^(?:flat|modern|simple|disabled|no-icon|fa(?:[brs]|-[\w-]+)?)$/;
 
-// 只处理代码块之外的文本，避免把示例代码里的标签也改掉
-function transformOutsideCode(content, fn) {
-  const parts = content.split(/(```[\s\S]*?```|~~~[\s\S]*?~~~)/g);
-  return parts.map((part, index) => index % 2 === 1 ? part : fn(part)).join('');
-}
-
-hexo.extend.filter.register('before_post_render', function(data) {
-  if (!data.content) return data;
-
-  data.content = transformOutsideCode(data.content, function(text) {
-    return text
-      .replace(TITLED_NOTE, function(_, type, title, body) {
-        return `{% notedetails ${type} ${title.trim()} %}${body}{% endnotedetails %}`;
-      })
-      .replace(LABEL, function(_, color, label) {
-        return `{% label ${label.trim()} ${color} %}`;
-      });
-  });
-
-  return data;
-});
-
-hexo.extend.tag.register('notedetails', function(args, content) {
-  const type = args.shift() || 'info';
-  const title = args.join(' ');
+function renderNote(args, content) {
+  const [noteType, ...titleParts] = args;
+  const type = NOTE_TYPES.has(noteType) ? noteType : 'info';
+  const title = titleParts.join(' ');
   const renderedTitle = hexo.render.renderSync({ text: title, engine: 'markdown' });
   const renderedContent = hexo.render.renderSync({ text: content, engine: 'markdown' });
 
@@ -47,4 +25,27 @@ hexo.extend.tag.register('notedetails', function(args, content) {
 <summary>${renderedTitle}</summary>
 <div class="nx-note__body">${renderedContent}</div>
 </details>`;
-}, { ends: true });
+}
+
+hexo.extend.tag.register('notedetails', renderNote, { ends: true });
+
+hexo.extend.filter.register('after_init', function() {
+  if (hexo.config.theme !== 'butterfly') return;
+
+  const tags = hexo.extend.tag;
+  const note = tags.env.getExtension('note').fn;
+  const label = tags.env.getExtension('label').fn;
+
+  tags.register('note', function(args, content) {
+    const [type, ...title] = args;
+    if (NOTE_TYPES.has(type) && title.some(part => !NATIVE_NOTE_OPTIONS.test(part))) {
+      return renderNote(args, content);
+    }
+    return note.call(this, args, content);
+  }, { ends: true });
+
+  tags.register('label', function(args, content) {
+    const legacy = /^([a-zA-Z-]+)@(.+)$/.exec(args.join(' '));
+    return label.call(this, legacy ? [legacy[2].trim(), legacy[1]] : args, content);
+  });
+});

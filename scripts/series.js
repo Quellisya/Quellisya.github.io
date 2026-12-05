@@ -72,6 +72,6 @@ hexo.extend.filter.register('after_render:html', function(html, locals) {
   // 放到正文末尾（折叠展示），不再占据文章开头
   return html.replace(
     /(<article[^>]*id="article-container"[^>]*>[\s\S]*?)(<\/article>)/,
-    '$1' + nav + '$2'
+    (_, article, end) => article + nav + end
   );
 }, 10);
